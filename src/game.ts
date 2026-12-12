@@ -115,11 +115,11 @@ export class RaidenGame {
       y: GAME_HEIGHT - 110,
       vx: 0,
       vy: 0,
-      speed: def.baseSpeed + upg.engine * 22,
-      magnetRadius: 105 + upg.engine * 38,
-      damageMul: def.baseDamageMul * (1 + upg.firepower * 0.18),
+      speed: def.baseSpeed + upg.engine * 18,
+      magnetRadius: 90 + upg.engine * 30,
+      damageMul: def.baseDamageMul * (1 + upg.firepower * 0.1),
       firepowerLevel: upg.firepower,
-      bombPowerMul: 1 + upg.bomb * 0.35,
+      bombPowerMul: 1 + upg.bomb * 0.25,
       hitboxRadius: 5,
       hp: maxHp,
       maxHp,
@@ -388,13 +388,13 @@ export class RaidenGame {
       this.firePlayerWeapons();
       const baseCd =
         p.shipId === 'valkyrie'
-          ? 0.115
+          ? 0.135
           : p.shipId === 'phantom'
-            ? 0.125
+            ? 0.14
             : p.shipId === 'raptor'
-              ? 0.132
-              : 0.145;
-      p.fireCooldown = Math.max(0.068, baseCd - p.power * 0.01 - p.firepowerLevel * 0.006);
+              ? 0.145
+              : 0.155;
+      p.fireCooldown = Math.max(0.09, baseCd - p.power * 0.008 - p.firepowerLevel * 0.005);
     }
 
     const hasMissiles =
@@ -407,8 +407,8 @@ export class RaidenGame {
       if (p.missileCooldown <= 0) {
         this.fireHomingMissiles();
         const cd =
-          p.shipId === 'valkyrie' ? 0.42 : p.shipId === 'raptor' ? 0.52 : p.power >= 5 ? 0.55 : 0.82;
-        p.missileCooldown = Math.max(0.32, cd - p.firepowerLevel * 0.03);
+          p.shipId === 'valkyrie' ? 0.78 : p.shipId === 'raptor' ? 0.88 : p.power >= 5 ? 0.92 : 1.15;
+        p.missileCooldown = Math.max(0.58, cd - p.firepowerLevel * 0.035);
       }
     }
 
@@ -422,15 +422,15 @@ export class RaidenGame {
             y: droneY - 12,
             vx: ox * 0.45,
             vy: -760,
-            radius: 4.8,
-            damage: 1.2 * p.damageMul,
+            radius: 4.6,
+            damage: 0.65 * p.damageMul,
             fromPlayer: true,
             color: '#e879f9',
             glow: '#d946ef',
             kind: 'plasma',
           });
         }
-        p.droneCooldown = Math.max(0.13, 0.22 - p.firepowerLevel * 0.015);
+        p.droneCooldown = Math.max(0.24, 0.34 - p.firepowerLevel * 0.015);
       }
     }
   }
@@ -489,42 +489,42 @@ export class RaidenGame {
         addBullet(20, -8, 150, speed * 0.92, 1, 'vulcan', '#7dd3fc', '#38bdf8');
       }
     } else if (p.shipId === 'raptor') {
-      addBullet(-11, -22, 0, speed * 1.05, 1.35, 'flame', '#f97316', '#fb923c');
-      addBullet(11, -22, 0, speed * 1.05, 1.35, 'flame', '#f97316', '#fb923c');
+      addBullet(-11, -22, 0, speed * 1.05, 1.05, 'flame', '#f97316', '#fb923c');
+      addBullet(11, -22, 0, speed * 1.05, 1.05, 'flame', '#f97316', '#fb923c');
       if (effLevel >= 2) {
-        addBullet(0, -28, 0, speed * 1.12, 1.6, 'laser', '#facc15', '#f97316');
+        addBullet(0, -28, 0, speed * 1.12, 1.15, 'laser', '#facc15', '#f97316');
       }
       if (effLevel >= 3) {
-        addBullet(-19, -12, -110, speed * 0.96, 1.15, 'flame', '#ef4444', '#f97316');
-        addBullet(19, -12, 110, speed * 0.96, 1.15, 'flame', '#ef4444', '#f97316');
+        addBullet(-19, -12, -110, speed * 0.96, 0.85, 'flame', '#ef4444', '#f97316');
+        addBullet(19, -12, 110, speed * 0.96, 0.85, 'flame', '#ef4444', '#f97316');
       }
       if (effLevel >= 5) {
-        addBullet(-24, -4, -200, speed * 0.9, 1.1, 'flame', '#facc15', '#f97316');
-        addBullet(24, -4, 200, speed * 0.9, 1.1, 'flame', '#facc15', '#f97316');
+        addBullet(-24, -4, -200, speed * 0.9, 0.75, 'flame', '#facc15', '#f97316');
+        addBullet(24, -4, 200, speed * 0.9, 0.75, 'flame', '#facc15', '#f97316');
       }
     } else if (p.shipId === 'phantom') {
-      addBullet(0, -30, 0, speed * 1.18, 1.85, 'lightning', '#22d3ee', '#38bdf8', 2);
-      addBullet(-14, -18, -65, speed * 1.02, 1.25, 'plasma', '#c084fc', '#a855f7');
-      addBullet(14, -18, 65, speed * 1.02, 1.25, 'plasma', '#c084fc', '#a855f7');
+      addBullet(0, -30, 0, speed * 1.18, 1.45, 'lightning', '#22d3ee', '#38bdf8', 2);
+      addBullet(-14, -18, -65, speed * 1.02, 0.9, 'plasma', '#c084fc', '#a855f7');
+      addBullet(14, -18, 65, speed * 1.02, 0.9, 'plasma', '#c084fc', '#a855f7');
       if (effLevel >= 2) {
-        addBullet(-22, -10, -140, speed * 0.95, 1.15, 'plasma', '#e879f9', '#a855f7');
-        addBullet(22, -10, 140, speed * 0.95, 1.15, 'plasma', '#e879f9', '#a855f7');
+        addBullet(-22, -10, -140, speed * 0.95, 0.8, 'plasma', '#e879f9', '#a855f7');
+        addBullet(22, -10, 140, speed * 0.95, 0.8, 'plasma', '#e879f9', '#a855f7');
       }
       if (effLevel >= 4) {
-        addBullet(-10, -24, 0, speed * 1.15, 1.4, 'lightning', '#a855f7', '#e879f9', 1);
-        addBullet(10, -24, 0, speed * 1.15, 1.4, 'lightning', '#a855f7', '#e879f9', 1);
+        addBullet(-10, -24, 0, speed * 1.15, 0.85, 'lightning', '#a855f7', '#e879f9', 1);
+        addBullet(10, -24, 0, speed * 1.15, 0.85, 'lightning', '#a855f7', '#e879f9', 1);
       }
     } else {
-      addBullet(0, -34, 0, speed * 1.22, 2.3, 'starbeam', '#facc15', '#fef08a', 3);
-      addBullet(-14, -22, -40, speed * 1.08, 1.4, 'laser', '#38bdf8', '#7dd3fc', 1);
-      addBullet(14, -22, 40, speed * 1.08, 1.4, 'laser', '#38bdf8', '#7dd3fc', 1);
+      addBullet(0, -34, 0, speed * 1.22, 1.75, 'starbeam', '#facc15', '#fef08a', 3);
+      addBullet(-14, -22, -40, speed * 1.08, 0.9, 'laser', '#38bdf8', '#7dd3fc', 1);
+      addBullet(14, -22, 40, speed * 1.08, 0.9, 'laser', '#38bdf8', '#7dd3fc', 1);
       if (effLevel >= 2) {
-        addBullet(-22, -12, -125, speed * 0.98, 1.25, 'plasma', '#f43f5e', '#fb7185');
-        addBullet(22, -12, 125, speed * 0.98, 1.25, 'plasma', '#f43f5e', '#fb7185');
+        addBullet(-22, -12, -125, speed * 0.98, 0.78, 'plasma', '#f43f5e', '#fb7185');
+        addBullet(22, -12, 125, speed * 0.98, 0.78, 'plasma', '#f43f5e', '#fb7185');
       }
       if (effLevel >= 4) {
-        addBullet(-28, -4, -215, speed * 0.92, 1.2, 'plasma', '#c084fc', '#a855f7');
-        addBullet(28, -4, 215, speed * 0.92, 1.2, 'plasma', '#c084fc', '#a855f7');
+        addBullet(-28, -4, -215, speed * 0.92, 0.72, 'plasma', '#c084fc', '#a855f7');
+        addBullet(28, -4, 215, speed * 0.92, 0.72, 'plasma', '#c084fc', '#a855f7');
       }
     }
   }
@@ -532,7 +532,7 @@ export class RaidenGame {
   private fireHomingMissiles(): void {
     const p = this.player;
     const isStar = p.shipId === 'valkyrie';
-    const sides = p.shipId === 'valkyrie' && p.firepowerLevel >= 3 ? [-28, -14, 14, 28] : [-18, 18];
+    const sides = p.shipId === 'valkyrie' && p.firepowerLevel >= 4 ? [-26, -12, 12, 26] : [-18, 18];
     for (const side of sides) {
       this.bullets.push({
         x: p.x + side,
@@ -540,7 +540,7 @@ export class RaidenGame {
         vx: side * 4.5,
         vy: -260,
         radius: 5.5,
-        damage: (isStar ? 2.6 : 2.2) * p.damageMul,
+        damage: (isStar ? 1.25 : 1.1) * p.damageMul,
         fromPlayer: true,
         color: isStar ? '#38bdf8' : '#facc15',
         glow: isStar ? '#38bdf8' : '#f59e0b',
@@ -578,13 +578,14 @@ export class RaidenGame {
 
     for (const a of this.asteroids) {
       this.spawnParticles(a.x, a.y, '#fb923c', 16, 170);
-      this.spawnCoins(a.x, a.y, Math.round(25 * this.currentStage.coinMul), 3);
+      this.spawnCoins(a.x, a.y, Math.round(9 * this.currentStage.coinMul), 2);
     }
     this.asteroids = [];
 
     for (const e of this.enemies) {
-      const dmg = (e.kind === 'boss' ? 85 : 999) * p.bombPowerMul * (1 + (this.currentStage.id - 1) * 0.35);
-      e.shield = 0;
+      if (e.kind === 'boss' && e.y < e.targetY - 6) continue;
+      const dmg = (e.kind === 'boss' ? 110 : 999) * p.bombPowerMul * (1 + (this.currentStage.id - 1) * 0.4);
+      e.shield = Math.max(0, e.shield - dmg * 0.7);
       e.hp -= dmg;
       e.hitFlash = 0.2;
       this.spawnParticles(e.x, e.y, '#facc15', 14, 180);
@@ -661,10 +662,10 @@ export class RaidenGame {
       Exclude<EnemyKind, 'boss'>,
       { hp: number; r: number; vy: number; score: number; coinValue: number }
     > = {
-      scout: { hp: 3, r: 20, vy: 138 + st.id * 10, score: 120, coinValue: 12 },
-      striker: { hp: 6, r: 24, vy: 108 + st.id * 8, score: 250, coinValue: 22 },
-      heavy: { hp: 16, r: 30, vy: 68 + st.id * 5, score: 520, coinValue: 42 },
-      elite: { hp: 28, r: 34, vy: 56, score: 900, coinValue: 75 },
+      scout: { hp: 3, r: 20, vy: 142 + st.id * 11, score: 120, coinValue: 3 },
+      striker: { hp: 7, r: 24, vy: 112 + st.id * 9, score: 250, coinValue: 6 },
+      heavy: { hp: 18, r: 30, vy: 68 + st.id * 5, score: 520, coinValue: 12 },
+      elite: { hp: 32, r: 34, vy: 56, score: 900, coinValue: 22 },
     };
 
     const cfg = presets[kind];
@@ -703,7 +704,7 @@ export class RaidenGame {
     this.warningBannerTimer = 2.6;
     this.sound.playBossWarning();
 
-    const maxShield = st.hasEnemyShields ? Math.round(st.bossHp * 0.25) : 0;
+    const maxShield = st.hasEnemyShields ? Math.round(st.bossHp * 0.32) : 0;
 
     this.enemies.push({
       id: this.nextEnemyId++,
@@ -711,19 +712,19 @@ export class RaidenGame {
       x: GAME_WIDTH / 2,
       y: -100,
       vx: 0,
-      vy: 68,
+      vy: 74,
       radius: 62,
       hp: st.bossHp,
       maxHp: st.bossHp,
       shield: maxShield,
       maxShield,
       score: 5000 * st.id,
-      coinValue: Math.round(240 * st.coinMul),
-      fireTimer: 1.3,
-      laserTimer: 3.4,
+      coinValue: Math.round(70 * st.coinMul),
+      fireTimer: 1.15,
+      laserTimer: 2.5,
       age: 0,
       phase: 0,
-      summonThreshold: 2, // summons at 65% and 30%
+      summonThreshold: 2,
       hitFlash: 0,
       baseX: GAME_WIDTH / 2,
       targetY: 145,
@@ -829,23 +830,26 @@ export class RaidenGame {
         this.fireEnemyWeapon(e);
       }
 
-      // Telegraphed Sniper Laser hazard (Stages 2+)
+      // Player-Tracking Telegraphed Sniper Lasers (anti-AFK! Locks directly onto player.x)
       if (st.hasSniperLasers && (e.kind === 'elite' || e.kind === 'boss') && e.y >= 60) {
         e.laserTimer -= dt;
         if (e.laserTimer <= 0) {
+          const targetX = Math.max(26, Math.min(GAME_WIDTH - 26, this.player.x));
           if (e.kind === 'boss') {
-            const enraged = e.hp / e.maxHp < 0.5;
-            if (enraged && st.id >= 4) {
-              // Dual wing lasers!
-              this.spawnLaser(e.x - 54, e.y + 32, 24);
-              this.spawnLaser(e.x + 54, e.y + 32, 24);
-            } else {
-              this.spawnLaser(e.x, e.y + 42, 30);
+            if (e.y >= e.targetY - 6) {
+              const enraged = e.hp / e.maxHp < 0.5;
+              // Always lock a lethal high-damage beam directly onto the player's current X!
+              this.spawnLaser(targetX, 0, enraged ? 34 : 28, 2);
+              if (enraged && st.id >= 4) {
+                // Additional flanking laser corridors
+                if (targetX - 105 > 24) this.spawnLaser(targetX - 105, 0, 22, 1);
+                if (targetX + 105 < GAME_WIDTH - 24) this.spawnLaser(targetX + 105, 0, 22, 1);
+              }
+              e.laserTimer = Math.max(2.1, 3.8 - st.id * 0.34);
             }
-            e.laserTimer = Math.max(2.6, 4.6 - st.id * 0.35);
           } else {
-            this.spawnLaser(e.x, e.y + 22, 18);
-            e.laserTimer = 3.8;
+            this.spawnLaser(targetX, e.y + 18, 20, 1);
+            e.laserTimer = Math.max(2.6, 3.8 - st.id * 0.2);
           }
         }
       }
@@ -854,15 +858,17 @@ export class RaidenGame {
     this.enemies = this.enemies.filter((e) => e.kind === 'boss' || e.y < GAME_HEIGHT + 70);
   }
 
-  private spawnLaser(x: number, y: number, width: number): void {
+  private spawnLaser(x: number, y: number, width: number, damage = 1): void {
     this.lasers.push({
       x,
       y,
       width,
-      warningTime: 0.95,
-      maxWarningTime: 0.95,
-      activeTime: 0.52,
-      maxActiveTime: 0.52,
+      warningTime: 0.92,
+      maxWarningTime: 0.92,
+      activeTime: 0.54,
+      maxActiveTime: 0.54,
+      damage,
+      hasHitPlayer: false,
       color: '#ff1e56',
     });
   }
@@ -1052,10 +1058,19 @@ export class RaidenGame {
       let removeBullet = false;
 
       for (const e of this.enemies) {
+        if (b.hitIds && b.hitIds.includes(e.id)) continue;
+
         const dx = b.x - e.x;
         const dy = b.y - e.y;
         const r = b.radius + e.radius;
         if (dx * dx + dy * dy <= r * r) {
+          // Boss entry invulnerability while descending into arena
+          if (e.kind === 'boss' && e.y < e.targetY - 6) {
+            this.spawnParticles(b.x, b.y, '#94a3b8', 3, 90);
+            removeBullet = true;
+            break;
+          }
+
           if (e.shield > 0) {
             e.shield = Math.max(0, e.shield - b.damage);
             this.spawnParticles(b.x, b.y, '#38bdf8', 5, 130);
@@ -1068,7 +1083,8 @@ export class RaidenGame {
 
           if (b.pierce && b.pierce > 0) {
             b.pierce -= 1;
-            b.y -= 18;
+            if (!b.hitIds) b.hitIds = [];
+            b.hitIds.push(e.id);
           } else {
             removeBullet = true;
           }
@@ -1093,7 +1109,7 @@ export class RaidenGame {
               this.addScore(180 * this.currentStage.id);
               this.sound.playExplosion(false);
               this.spawnParticles(a.x, a.y, '#f97316', 22, 190);
-              this.spawnCoins(a.x, a.y, Math.round(35 * this.currentStage.coinMul), 4);
+              this.spawnCoins(a.x, a.y, Math.round(10 * this.currentStage.coinMul), 2);
             }
 
             if (b.pierce && b.pierce > 0) {
@@ -1125,15 +1141,16 @@ export class RaidenGame {
       const r = b.radius + this.player.hitboxRadius;
       if (dx * dx + dy * dy <= r * r) {
         this.bullets.splice(i, 1);
-        this.damagePlayer();
+        this.damagePlayer(1);
         return;
       }
     }
 
     for (const l of this.lasers) {
-      if (l.warningTime <= 0 && this.player.y > l.y) {
+      if (l.warningTime <= 0 && !l.hasHitPlayer && this.player.y > l.y) {
         if (Math.abs(this.player.x - l.x) <= l.width * 0.5 + this.player.hitboxRadius) {
-          this.damagePlayer();
+          l.hasHitPlayer = true;
+          this.damagePlayer(l.damage);
           return;
         }
       }
@@ -1147,7 +1164,7 @@ export class RaidenGame {
       if (dx * dx + dy * dy <= r * r) {
         this.asteroids.splice(j, 1);
         this.spawnParticles(a.x, a.y, '#f97316', 22, 180);
-        this.damagePlayer();
+        this.damagePlayer(1);
         return;
       }
     }
@@ -1161,24 +1178,25 @@ export class RaidenGame {
           e.hp = 0;
           this.cleanupDeadEnemies();
         }
-        this.damagePlayer();
+        this.damagePlayer(1);
         return;
       }
     }
   }
 
   private spawnCoins(x: number, y: number, totalValue: number, pieces: number): void {
-    const perPiece = Math.max(5, Math.round(totalValue / pieces));
-    for (let i = 0; i < pieces; i++) {
+    const actualPieces = Math.max(1, Math.min(pieces, totalValue));
+    const perPiece = Math.max(1, Math.round(totalValue / actualPieces));
+    for (let i = 0; i < actualPieces; i++) {
       const a = Math.random() * Math.PI * 2;
-      const spd = 45 + Math.random() * (pieces > 8 ? 175 : 85);
+      const spd = 45 + Math.random() * (actualPieces > 8 ? 175 : 85);
       this.coins.push({
         x: x + (Math.random() - 0.5) * 16,
         y: y + (Math.random() - 0.5) * 16,
         vx: Math.cos(a) * spd,
         vy: Math.sin(a) * spd - 45,
         value: perPiece,
-        radius: pieces > 8 ? 9 : 8,
+        radius: actualPieces > 8 ? 9 : 8,
         age: Math.random() * 2,
       });
     }
@@ -1211,7 +1229,7 @@ export class RaidenGame {
         color: isBoss ? '#facc15' : '#fb7185',
       });
 
-      const pieces = isBoss ? 26 : e.kind === 'elite' ? 6 : e.kind === 'heavy' ? 4 : e.kind === 'striker' ? 2 : 1;
+      const pieces = isBoss ? 18 : e.kind === 'elite' ? 4 : e.kind === 'heavy' ? 3 : e.kind === 'striker' ? 2 : 1;
       this.spawnCoins(e.x, e.y, e.coinValue, pieces);
 
       if (isBoss) {
@@ -1219,17 +1237,23 @@ export class RaidenGame {
         this.bossActive = false;
         this.bossDefeated = true;
         this.victoryDelayTimer = 1.6;
-        // Clear remaining threats cleanly on Boss defeat
         this.bullets = this.bullets.filter((b) => b.fromPlayer);
         this.lasers = [];
         this.asteroids = [];
         this.enemies = [];
 
-        this.clearBonusCoins = this.currentStage.clearRewardCoins;
+        const isFirstClear = this.progression.markStageCleared(this.currentStage.id);
+        this.clearBonusCoins = isFirstClear
+          ? this.currentStage.clearRewardCoins
+          : this.currentStage.repeatRewardCoins;
         this.progression.addCoins(this.clearBonusCoins);
-        this.progression.markStageCleared(this.currentStage.id);
         this.sound.playVictory();
-        this.addFloatingText(e.x, e.y, `BOSS DEFEATED! +${this.clearBonusCoins} 奖励`, '#facc15');
+        this.addFloatingText(
+          e.x,
+          e.y,
+          `BOSS DEFEATED! ${isFirstClear ? '首通' : '通关'} +${this.clearBonusCoins}💎`,
+          '#facc15'
+        );
         break;
       } else {
         this.stageKills += 1;
@@ -1292,14 +1316,14 @@ export class RaidenGame {
     }
   }
 
-  private damagePlayer(): void {
+  private damagePlayer(amount = 1): void {
     const p = this.player;
     this.sound.playPlayerHit();
     this.addShake(0.32, 9);
 
     if (p.hasShield) {
       p.hasShield = false;
-      p.invincibleTimer = 1.4;
+      p.invincibleTimer = 1.25;
       this.shockwaves.push({
         x: p.x,
         y: p.y,
@@ -1313,13 +1337,17 @@ export class RaidenGame {
       return;
     }
 
-    p.hp -= 1;
+    p.hp -= amount;
     p.power = Math.max(1, p.power - 1);
-    p.invincibleTimer = 2.0;
+    p.invincibleTimer = 1.35;
     this.spawnParticles(p.x, p.y, '#38bdf8', 26, 200);
 
+    if (amount >= 2) {
+      this.addFloatingText(p.x, p.y - 32, `激光重击 -${amount} HP!`, '#ff1e56');
+    }
+
     this.bullets = this.bullets.filter(
-      (b) => b.fromPlayer || Math.hypot(b.x - p.x, b.y - p.y) > 130
+      (b) => b.fromPlayer || Math.hypot(b.x - p.x, b.y - p.y) > 85
     );
 
     if (p.hp <= 0) {

@@ -1033,14 +1033,21 @@ kbd {
 /* Bottom Footer */
 .wh-footer {
   display: grid;
-  grid-template-columns: 1fr 94px;
-  gap: 8px;
+  grid-template-columns: 1fr 64px 76px;
+  gap: 7px;
   padding: 9px 10px;
   background: linear-gradient(180deg, #1e293b, #090f20);
 }
 
 .wh-main-btn,
-.wh-back-btn {
-  padding: 10px 10px;
-  font-size: 13px;
+.wh-back-btn,
+.wh-reset-btn {
+  padding: 10px 6px;
+  font-size: 12.5px;
+}
+
+.mecha-btn.danger-outline {
+  color: #fda4af;
+  background: linear-gradient(180deg, rgba(136, 19, 55, 0.55), rgba(76, 5, 25, 0.85));
+  border: 1.5px solid rgba(244, 63, 94, 0.65);
 }

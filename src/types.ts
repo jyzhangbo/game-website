@@ -43,6 +43,7 @@ export interface StageDefinition {
   bossHp: number;
   coinMul: number;
   clearRewardCoins: number;
+  repeatRewardCoins: number;
   hasAsteroids: boolean;
   hasSniperLasers: boolean;
   hasEnemyShields: boolean;
@@ -68,6 +69,7 @@ export interface ProgressionData {
   upgrades: Record<ShipId, ShipUpgrades>;
   unlockedStage: number; // 1..5
   selectedStage: number; // 1..5
+  clearedStages: number[];
 }
 
 export type EnemyKind = 'scout' | 'striker' | 'heavy' | 'elite' | 'boss';
@@ -109,6 +111,7 @@ export interface Bullet {
   color: string;
   glow: string;
   pierce?: number;
+  hitIds?: number[];
   kind:
     | 'vulcan'
     | 'plasma'
@@ -168,6 +171,8 @@ export interface LaserHazard {
   maxWarningTime: number;
   activeTime: number;
   maxActiveTime: number;
+  damage: number;
+  hasHitPlayer?: boolean;
   color: string;
 }
 

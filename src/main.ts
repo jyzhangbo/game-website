@@ -97,6 +97,7 @@ const shipDots = document.getElementById('ship-dots') as HTMLDivElement;
 const btnPrevShip = document.getElementById('btn-prev-ship') as HTMLButtonElement;
 const btnNextShip = document.getElementById('btn-next-ship') as HTMLButtonElement;
 const btnShipAction = document.getElementById('btn-ship-action') as HTMLButtonElement;
+const btnResetSave = document.getElementById('btn-reset-save') as HTMLButtonElement;
 const upgradeList = document.getElementById('upgrade-list') as HTMLDivElement;
 
 const statAtkVal = document.getElementById('stat-atk-val') as HTMLSpanElement;
@@ -117,12 +118,12 @@ let lastClearedStageId = 1;
 function computeShipStats(shipId: ShipId) {
   const def = getShipDef(shipId);
   const upg = game.progression.getUpgrades(shipId);
-  const atk = Math.round(1200 * def.baseDamageMul * (1 + upg.firepower * 0.18));
+  const atk = Math.round(1200 * def.baseDamageMul * (1 + upg.firepower * 0.1));
   const hp = (def.baseHp + upg.armor) * 1000;
-  const spd = def.baseSpeed + upg.engine * 22;
-  const bomb = Math.round((def.baseBombs + upg.bomb) * 1000 * (1 + upg.bomb * 0.35));
-  const combatPower = Math.round(atk * 1.45 + hp * 0.45 + spd * 2.2 + bomb * 0.55);
-  const dmgPct = Math.round(def.baseDamageMul * (1 + upg.firepower * 0.18) * 100);
+  const spd = def.baseSpeed + upg.engine * 18;
+  const bomb = Math.round((def.baseBombs + upg.bomb) * 1000 * (1 + upg.bomb * 0.25));
+  const combatPower = Math.round(atk * 1.65 + hp * 0.55 + spd * 2.2 + bomb * 0.55);
+  const dmgPct = Math.round(def.baseDamageMul * (1 + upg.firepower * 0.1) * 100);
   return { atk, hp, spd, bomb, combatPower, dmgPct };
 }
 
@@ -221,7 +222,10 @@ function renderStageSelector(): void {
   menuStageRec.textContent = `推荐战力 ${stage.recommendedPower.toLocaleString()}${powerOk ? ' ✓' : ' ⚠'}`;
 
   menuStageDesc.textContent = stage.description;
-  menuStageReward.textContent = `通关 +${stage.clearRewardCoins}💎`;
+  const cleared = game.progression.isStageCleared(stage.id);
+  menuStageReward.textContent = cleared
+    ? `重复 +${stage.repeatRewardCoins}💎`
+    : `首通 +${stage.clearRewardCoins}💎`;
   btnStart.textContent = `开始出击 · STAGE ${stage.id}`;
 }
 renderStageSelector();
@@ -393,16 +397,16 @@ function renderHangarUI(): void {
   previewShipDesc.textContent = `${def.description}${def.startShield ? ' · 开局自带能量护盾' : ''}`;
 
   statAtkVal.textContent = stats.atk.toLocaleString();
-  statAtkFill.style.width = `${Math.min(100, (stats.atk / 5600) * 100).toFixed(1)}%`;
+  statAtkFill.style.width = `${Math.min(100, (stats.atk / 3500) * 100).toFixed(1)}%`;
 
   statHpVal.textContent = stats.hp.toLocaleString();
-  statHpFill.style.width = `${Math.min(100, (stats.hp / 11000) * 100).toFixed(1)}%`;
+  statHpFill.style.width = `${Math.min(100, (stats.hp / 8000) * 100).toFixed(1)}%`;
 
   statSpdVal.textContent = String(stats.spd);
-  statSpdFill.style.width = `${Math.min(100, (stats.spd / 520) * 100).toFixed(1)}%`;
+  statSpdFill.style.width = `${Math.min(100, (stats.spd / 500) * 100).toFixed(1)}%`;
 
   statBombVal.textContent = stats.bomb.toLocaleString();
-  statBombFill.style.width = `${Math.min(100, (stats.bomb / 12000) * 100).toFixed(1)}%`;
+  statBombFill.style.width = `${Math.min(100, (stats.bomb / 11000) * 100).toFixed(1)}%`;
 
   shipDots.innerHTML = '';
   for (const ship of SHIP_CATALOG) {
@@ -526,6 +530,18 @@ btnOpenHangar.addEventListener('click', openHangar);
 btnGameoverHangar.addEventListener('click', openHangar);
 btnVictoryHangar.addEventListener('click', openHangar);
 btnCloseHangar.addEventListener('click', closeHangar);
+
+btnResetSave.addEventListener('click', () => {
+  if (!window.confirm('确定要清空所有星币、已解锁战机与关卡进度，从零开始体验新平衡吗？')) {
+    return;
+  }
+  game.progression.resetAll();
+  hangarSelectedShip = 'falcon';
+  previewBullets = [];
+  game.refreshHud();
+  renderStageSelector();
+  renderHangarUI();
+});
 
 btnNextStage.addEventListener('click', () => {
   const nextStage = Math.min(STAGE_CATALOG.length, lastClearedStageId + 1);

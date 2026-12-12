@@ -16,49 +16,49 @@ export const SHIP_CATALOG: ShipDefinition[] = [
     startShield: false,
     accentColor: '#38bdf8',
     weaponTag: '高速机炮 · 离子散射',
-    description: '均衡型经典雷电战机，操作灵活，适合前期攒金币与熟悉弹幕。',
+    description: '均衡型经典雷电战机，操作灵活，适合前期熟悉走位与积累星币。',
   },
   {
     id: 'raptor',
     name: '烈焰猛禽',
     subtitle: 'BLAZE RAPTOR',
-    price: 350,
-    baseHp: 5,
-    baseSpeed: 360,
-    baseDamageMul: 1.38,
+    price: 1200,
+    baseHp: 4,
+    baseSpeed: 355,
+    baseDamageMul: 1.24,
     baseBombs: 2,
     startShield: false,
     accentColor: '#f97316',
     weaponTag: '炽焰等离子 · 追踪烈焰弹',
-    description: '前掠翼重火力战机，自带炽焰弹幕与高频追踪导弹，爆发力十足。',
+    description: '前掠翼重火力战机，自带炽焰弹幕与辅助追踪导弹，清杂效率显著提升。',
   },
   {
     id: 'phantom',
     name: '幻影雷神',
     subtitle: 'PHANTOM THUNDER',
-    price: 1200,
-    baseHp: 6,
-    baseSpeed: 395,
-    baseDamageMul: 1.85,
-    baseBombs: 3,
+    price: 4500,
+    baseHp: 5,
+    baseSpeed: 385,
+    baseDamageMul: 1.5,
+    baseBombs: 2,
     startShield: true,
     accentColor: '#a855f7',
     weaponTag: '穿透雷电激光 · 紫电扇刃',
-    description: '赛博隐形战机，开局自带能量护盾，主炮可穿透敌机并倾泻雷电弹幕。',
+    description: '赛博隐形战机，开局自带能量护盾，主炮可穿透整排敌机并倾泻紫电弹幕。',
   },
   {
     id: 'valkyrie',
     name: '雷霆战神',
     subtitle: 'THUNDER WAR GOD',
-    price: 3000,
-    baseHp: 7,
-    baseSpeed: 425,
-    baseDamageMul: 2.45,
+    price: 12000,
+    baseHp: 5,
+    baseSpeed: 410,
+    baseDamageMul: 1.82,
     baseBombs: 3,
     startShield: true,
     accentColor: '#e879f9',
     weaponTag: '双僚机 · 紫金光柱 · 星辰追踪',
-    description: '终极机甲战神，双僚机伴飞齐射，超载紫金光束与星辰导弹横扫星海。',
+    description: '终极机甲战神，双僚机伴飞齐射与紫金穿透光束，专为挑战深空炼狱星域打造。',
   },
 ];
 
@@ -77,33 +77,33 @@ export const UPGRADE_META: Record<
     label: '火力改装',
     icon: '🔥',
     maxLevel: 5,
-    baseCost: 80,
-    stepCost: 90,
-    effectText: (lvl) => `伤害 +${lvl * 18}% · 射速/弹道强化`,
+    baseCost: 180,
+    stepCost: 260,
+    effectText: (lvl) => `伤害 +${lvl * 10}% · 射速/弹道强化`,
   },
   armor: {
     label: '装甲强化',
     icon: '🛡️',
-    maxLevel: 4,
-    baseCost: 70,
-    stepCost: 80,
+    maxLevel: 3,
+    baseCost: 160,
+    stepCost: 240,
     effectText: (lvl) => `最大生命 +${lvl}`,
   },
   engine: {
     label: '引擎与磁吸',
     icon: '⚡',
     maxLevel: 4,
-    baseCost: 60,
-    stepCost: 70,
-    effectText: (lvl) => `移速 +${lvl * 22} · 吸金范围 +${lvl * 35}`,
+    baseCost: 140,
+    stepCost: 200,
+    effectText: (lvl) => `移速 +${lvl * 18} · 吸金范围 +${lvl * 30}`,
   },
   bomb: {
     label: '核弹扩容',
     icon: '💣',
     maxLevel: 3,
-    baseCost: 110,
-    stepCost: 130,
-    effectText: (lvl) => `初始核弹 +${lvl} · 核弹伤害 +${lvl * 35}%`,
+    baseCost: 240,
+    stepCost: 340,
+    effectText: (lvl) => `初始核弹 +${lvl} · 核弹伤害 +${lvl * 25}%`,
   },
 };
 
@@ -124,6 +124,7 @@ function createDefaultProgression(): ProgressionData {
     },
     unlockedStage: 1,
     selectedStage: 1,
+    clearedStages: [],
   };
 }
 
@@ -144,11 +145,10 @@ export class ProgressionStore {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return fallback;
       const parsed = JSON.parse(raw) as Partial<ProgressionData>;
-      const owned: ShipId[] = Array.isArray(parsed.ownedShips) && parsed.ownedShips.length > 0
-        ? (parsed.ownedShips.filter((id): id is ShipId =>
-            SHIP_CATALOG.some((s) => s.id === id)
-          ))
-        : ['falcon'];
+      const owned: ShipId[] =
+        Array.isArray(parsed.ownedShips) && parsed.ownedShips.length > 0
+          ? parsed.ownedShips.filter((id): id is ShipId => SHIP_CATALOG.some((s) => s.id === id))
+          : ['falcon'];
       if (!owned.includes('falcon')) owned.unshift('falcon');
 
       const selected: ShipId =
@@ -172,6 +172,9 @@ export class ProgressionStore {
       const maxStage = STAGE_CATALOG.length;
       const unlockedStage = Math.min(maxStage, Math.max(1, Math.floor(Number(parsed.unlockedStage) || 1)));
       const selectedStage = Math.min(unlockedStage, Math.max(1, Math.floor(Number(parsed.selectedStage) || 1)));
+      const clearedStages = Array.isArray(parsed.clearedStages)
+        ? parsed.clearedStages.filter((n): n is number => typeof n === 'number' && n >= 1 && n <= maxStage)
+        : Array.from({ length: unlockedStage - 1 }, (_, i) => i + 1);
 
       return {
         coins: Math.max(0, Math.floor(Number(parsed.coins) || 0)),
@@ -180,6 +183,7 @@ export class ProgressionStore {
         upgrades,
         unlockedStage,
         selectedStage,
+        clearedStages,
       };
     } catch {
       return fallback;
@@ -188,6 +192,11 @@ export class ProgressionStore {
 
   private save(): void {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+  }
+
+  public resetAll(): void {
+    this.data = createDefaultProgression();
+    this.save();
   }
 
   public getCoins(): number {
@@ -233,9 +242,13 @@ export class ProgressionStore {
   public getUpgradeCost(shipId: ShipId, key: UpgradeKey): number {
     const level = this.data.upgrades[shipId][key];
     const meta = UPGRADE_META[key];
-    const shipIdx = SHIP_CATALOG.findIndex((s) => s.id === shipId);
-    const tierMul = 1 + Math.max(0, shipIdx) * 0.35;
-    return Math.round((meta.baseCost + level * meta.stepCost) * tierMul);
+    const tierMuls: Record<ShipId, number> = {
+      falcon: 1.0,
+      raptor: 1.6,
+      phantom: 2.4,
+      valkyrie: 3.6,
+    };
+    return Math.round((meta.baseCost + level * meta.stepCost) * tierMuls[shipId]);
   }
 
   public buyUpgrade(shipId: ShipId, key: UpgradeKey): boolean {
@@ -261,6 +274,10 @@ export class ProgressionStore {
     return this.data.selectedStage;
   }
 
+  public isStageCleared(stageId: number): boolean {
+    return this.data.clearedStages.includes(stageId);
+  }
+
   public selectStage(stageId: number): boolean {
     if (stageId < 1 || stageId > this.data.unlockedStage) return false;
     this.data.selectedStage = stageId;
@@ -269,13 +286,15 @@ export class ProgressionStore {
   }
 
   public markStageCleared(stageId: number): boolean {
+    const isFirstClear = !this.data.clearedStages.includes(stageId);
+    if (isFirstClear) {
+      this.data.clearedStages.push(stageId);
+    }
     const next = Math.min(STAGE_CATALOG.length, stageId + 1);
-    let newlyUnlocked = false;
     if (next > this.data.unlockedStage) {
       this.data.unlockedStage = next;
-      newlyUnlocked = true;
     }
     this.save();
-    return newlyUnlocked;
+    return isFirstClear;
   }
 }
