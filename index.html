@@ -2,243 +2,155 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>雷霆战机：星际战神 | THUNDER FIGHTER</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>星光游乐场 | Game Hub</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body {
+        min-height: 100%;
+        font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        background: radial-gradient(circle at 20% 20%, #2e1065 0%, #0f172a 55%, #020617 100%);
+        color: #f8fafc;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+      .hub {
+        width: 100%;
+        max-width: 820px;
+        text-align: center;
+      }
+      .hub-badge {
+        display: inline-block;
+        padding: 6px 14px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        font-size: 12px;
+        letter-spacing: 0.14em;
+        color: #e2e8f0;
+        margin-bottom: 12px;
+      }
+      h1 {
+        font-size: clamp(28px, 5vw, 42px);
+        font-weight: 900;
+        margin-bottom: 8px;
+        background: linear-gradient(90deg, #fbcfe8, #fde68a, #7dd3fc);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+      .sub {
+        color: #cbd5e1;
+        font-size: 14px;
+        margin-bottom: 30px;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+        gap: 20px;
+      }
+      .card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-decoration: none;
+        color: inherit;
+        border-radius: 24px;
+        padding: 28px 22px;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        position: relative;
+        overflow: hidden;
+      }
+      .card:hover {
+        transform: translateY(-6px) scale(1.01);
+      }
+      .card.unicorn {
+        background: linear-gradient(155deg, #fff1f2 0%, #fce7f3 42%, #ede9fe 100%);
+        color: #4c1d95;
+        border: 3px solid #f9a8d4;
+        box-shadow: 0 20px 50px rgba(244, 114, 182, 0.35);
+      }
+      .card.raiden {
+        background: linear-gradient(155deg, #0f172a 0%, #1e1b4b 55%, #0c4a6e 100%);
+        color: #f8fafc;
+        border: 2px solid #38bdf8;
+        box-shadow: 0 20px 50px rgba(56, 189, 248, 0.28);
+      }
+      .icon {
+        font-size: 64px;
+        margin-bottom: 14px;
+        filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.18));
+      }
+      .card h2 {
+        font-size: 24px;
+        font-weight: 900;
+        margin-bottom: 8px;
+      }
+      .age {
+        font-size: 12px;
+        font-weight: 800;
+        padding: 4px 12px;
+        border-radius: 999px;
+        margin-bottom: 12px;
+      }
+      .card.unicorn .age {
+        background: rgba(236, 72, 153, 0.16);
+        color: #be185d;
+      }
+      .card.raiden .age {
+        background: rgba(56, 189, 248, 0.18);
+        color: #7dd3fc;
+      }
+      .card p {
+        font-size: 13.5px;
+        line-height: 1.55;
+        opacity: 0.88;
+        margin-bottom: 20px;
+      }
+      .cta {
+        margin-top: auto;
+        width: 100%;
+        padding: 13px 18px;
+        border-radius: 14px;
+        font-size: 16px;
+        font-weight: 900;
+        letter-spacing: 0.06em;
+      }
+      .card.unicorn .cta {
+        background: linear-gradient(135deg, #f472b6, #a855f7);
+        color: #fff;
+        box-shadow: 0 8px 20px rgba(236, 72, 153, 0.35);
+      }
+      .card.raiden .cta {
+        background: linear-gradient(135deg, #38bdf8, #6366f1);
+        color: #fff;
+        box-shadow: 0 8px 20px rgba(56, 189, 248, 0.35);
+      }
+    </style>
   </head>
   <body>
-    <div id="app">
-      <div class="game-shell">
-        <canvas id="game-canvas" width="480" height="720"></canvas>
+    <div class="hub">
+      <div class="hub-badge">FAMILY WEB ARCADE</div>
+      <h1>星光游乐场</h1>
+      <p class="sub">选择一个游戏立刻开始玩吧 ✨</p>
+      <div class="cards">
+        <a class="card unicorn" href="/unicorn.html">
+          <div class="icon">🦄</div>
+          <span class="age">🎀 推荐 3~6 岁小公主</span>
+          <h2>独角兽魔法乐园</h2>
+          <p>戳破魔法彩虹泡泡、给会眨眼的小独角兽换装喂零食、跟着发光星星弹儿歌、在星空画板撒彩虹魔法！</p>
+          <div class="cta">进入魔法乐园 ✨</div>
+        </a>
 
-        <!-- HUD -->
-        <div id="hud" class="hud hidden">
-          <div class="hud-top">
-            <div class="hud-block">
-              <span class="label">SCORE</span>
-              <span id="hud-score" class="value">0</span>
-            </div>
-            <div class="hud-block center stage-hud-block">
-              <span id="hud-stage-label" class="label">STAGE 1</span>
-              <div class="stage-prog-track">
-                <div id="hud-stage-prog" class="stage-prog-fill"></div>
-              </div>
-              <span id="hud-stage-name" class="stage-hud-sub">近地轨道防线</span>
-            </div>
-            <div class="hud-block right">
-              <span class="label">COINS</span>
-              <span id="hud-coins" class="value best">💎 0</span>
-            </div>
-          </div>
-
-          <div id="boss-bar-wrap" class="boss-bar-wrap hidden">
-            <div id="boss-bar-label" class="boss-label">⚠ WARNING // BOSS ⚠</div>
-            <div class="boss-bar-bg">
-              <div id="boss-bar-fill" class="boss-bar-fill"></div>
-            </div>
-          </div>
-
-          <div class="hud-bottom">
-            <div class="hud-pill">
-              <span class="pill-label">HP</span>
-              <div id="hud-hp" class="hp-pips"></div>
-            </div>
-            <div class="hud-pill">
-              <span class="pill-label">PWR</span>
-              <span id="hud-power" class="pill-value pwr">LV.1</span>
-            </div>
-            <div class="hud-pill">
-              <span class="pill-label">BOMB</span>
-              <span id="hud-bombs" class="pill-value bomb">2</span>
-            </div>
-            <button id="btn-mute" class="icon-btn" title="静音 (M)">🔊</button>
-            <button id="btn-pause" class="icon-btn" title="暂停 (P)">⏸</button>
-          </div>
-        </div>
-
-        <!-- Start Overlay -->
-        <div id="screen-start" class="overlay">
-          <div class="mecha-panel">
-            <div class="top-status-bar">
-              <span class="chip ship-chip">✈ <span id="menu-ship-name">隼式 MK-I</span></span>
-              <span class="chip power-chip">⚡ 战力 <span id="menu-combat-power">1200</span></span>
-              <span class="chip coin-chip">💎 <span id="menu-coins">0</span></span>
-            </div>
-
-            <div class="title-block">
-              <h1 class="title">雷霆战机<span>星际战神</span></h1>
-            </div>
-
-            <!-- Live HiDPI showcase of equipped fighter -->
-            <div class="menu-stage">
-              <canvas id="menu-preview-canvas" width="380" height="140"></canvas>
-            </div>
-
-            <!-- 5-Stage Campaign Selector -->
-            <div class="stage-selector-card">
-              <div class="stage-pills" id="menu-stage-pills"></div>
-              <div class="stage-card-head">
-                <div>
-                  <div id="menu-stage-title" class="stage-title">第 1 关 · 近地轨道防线</div>
-                  <div id="menu-stage-mech" class="stage-mech-tag">常规编队 · 新手试炼</div>
-                </div>
-                <div class="stage-meta-right">
-                  <div id="menu-stage-stars" class="stage-stars">★☆☆☆☆</div>
-                  <div id="menu-stage-rec" class="stage-rec">推荐战力 2,500</div>
-                </div>
-              </div>
-              <div class="stage-card-foot">
-                <span id="menu-stage-desc" class="stage-desc"></span>
-                <span id="menu-stage-reward" class="stage-reward">通关 +180💎</span>
-              </div>
-            </div>
-
-            <div class="btn-group compact-gap">
-              <button id="btn-start" class="mecha-btn primary">开始出击 · STAGE 1</button>
-              <button id="btn-open-hangar" class="mecha-btn gold">⚙ 战机仓库 · 购买与改造</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Thunder Fighter Style Warehouse / Hangar Overlay -->
-        <div id="screen-hangar" class="overlay hidden">
-          <div class="warehouse-shell">
-            <div class="wh-topbar">
-              <div class="wh-power-box">
-                <div class="wh-power-row"><span>总战力</span><strong id="wh-combat-power">1200</strong></div>
-                <div class="wh-power-row"><span>火力倍率</span><strong id="wh-dmg-mul" class="cyan">100%</strong></div>
-              </div>
-              <div class="wh-title-plate">仓库</div>
-              <div class="wh-coin-pill">💎 <span id="hangar-coins">0</span></div>
-            </div>
-
-            <div class="wh-stage">
-              <canvas id="hangar-preview-canvas" width="430" height="265"></canvas>
-
-              <button id="btn-prev-ship" class="stage-arrow left" title="上一架战机">‹</button>
-              <button id="btn-next-ship" class="stage-arrow right" title="下一架战机">›</button>
-
-              <div id="preview-ship-tag" class="stage-weapon-tag">高速机炮 · 离子散射</div>
-
-              <div class="wh-stat-bars">
-                <div class="stat-bar-row">
-                  <span class="sb-label">战机攻击</span>
-                  <span id="stat-atk-val" class="sb-num">1200</span>
-                  <div class="sb-track"><div id="stat-atk-fill" class="sb-fill"></div></div>
-                </div>
-                <div class="stat-bar-row">
-                  <span class="sb-label">装甲生命</span>
-                  <span id="stat-hp-val" class="sb-num">4000</span>
-                  <div class="sb-track"><div id="stat-hp-fill" class="sb-fill"></div></div>
-                </div>
-                <div class="stat-bar-row">
-                  <span class="sb-label">引擎磁吸</span>
-                  <span id="stat-spd-val" class="sb-num">330</span>
-                  <div class="sb-track"><div id="stat-spd-fill" class="sb-fill"></div></div>
-                </div>
-                <div class="stat-bar-row">
-                  <span class="sb-label">核弹威力</span>
-                  <span id="stat-bomb-val" class="sb-num">2000</span>
-                  <div class="sb-track"><div id="stat-bomb-fill" class="sb-fill"></div></div>
-                </div>
-              </div>
-
-              <div id="ship-dots" class="ship-dots"></div>
-            </div>
-
-            <div class="wh-nameplate-row">
-              <div id="preview-ship-name" class="wh-nameplate">隼式 MK-I</div>
-            </div>
-
-            <div class="wh-equip-frame">
-              <div id="upgrade-list" class="wh-equip-grid"></div>
-              <div id="preview-ship-desc" class="wh-desc-line"></div>
-            </div>
-
-            <div class="wh-footer">
-              <button id="btn-ship-action" class="mecha-btn primary wh-main-btn">当前出战中</button>
-              <button id="btn-reset-save" class="mecha-btn danger-outline wh-reset-btn" title="清空星币与战机进度从零开始">重置</button>
-              <button id="btn-close-hangar" class="mecha-btn steel wh-back-btn">返回</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Pause Overlay -->
-        <div id="screen-pause" class="overlay hidden">
-          <div class="mecha-panel compact">
-            <div class="badge">SYSTEM PAUSED</div>
-            <h2 class="modal-title">任务暂停</h2>
-            <p class="muted">按 P 或 ESC 继续战斗 · 空格/右键释放核弹</p>
-            <div class="btn-group">
-              <button id="btn-resume" class="mecha-btn primary">继续游戏</button>
-              <button id="btn-restart-pause" class="mecha-btn steel">重新挑战本关</button>
-              <button id="btn-menu-pause" class="mecha-btn steel">返回主菜单</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Stage Clear / Victory Overlay -->
-        <div id="screen-victory" class="overlay hidden">
-          <div class="mecha-panel compact">
-            <div class="badge victory">MISSION COMPLETE</div>
-            <h2 class="modal-title victory-title">关卡突破！</h2>
-            <p id="victory-stage-sub" class="muted">已击败 Boss</p>
-            <div class="stats-grid">
-              <div class="stat-item">
-                <span class="label">本关得分</span>
-                <span id="victory-score" class="stat-val">0</span>
-              </div>
-              <div class="stat-item">
-                <span class="label">战斗收集</span>
-                <span id="victory-run-coins" class="stat-val best">+0</span>
-              </div>
-              <div class="stat-item">
-                <span class="label">通关奖励</span>
-                <span id="victory-bonus-coins" class="stat-val bonus">+0</span>
-              </div>
-            </div>
-            <div class="total-coin-banner">
-              当前金库余额：<span>💎 <strong id="victory-total-coins">0</strong></span>
-            </div>
-            <div class="btn-group compact-gap">
-              <button id="btn-next-stage" class="mecha-btn primary">挑战下一关</button>
-              <button id="btn-victory-hangar" class="mecha-btn gold">⚙ 进入仓库购买战神 / 改造</button>
-              <button id="btn-victory-menu" class="mecha-btn steel">返回选关菜单</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Game Over Overlay -->
-        <div id="screen-gameover" class="overlay hidden">
-          <div class="mecha-panel compact">
-            <div class="badge danger">MISSION FAILED</div>
-            <h2 class="modal-title">战机坠毁</h2>
-            <div class="stats-grid">
-              <div class="stat-item">
-                <span class="label">本局得分</span>
-                <span id="final-score" class="stat-val">0</span>
-              </div>
-              <div class="stat-item">
-                <span class="label">所在关卡</span>
-                <span id="final-stage" class="stat-val">第 1 关</span>
-              </div>
-              <div class="stat-item">
-                <span class="label">本局星币</span>
-                <span id="final-run-coins" class="stat-val best">+0</span>
-              </div>
-            </div>
-            <div class="total-coin-banner">
-              当前金库余额：<span>💎 <strong id="final-total-coins">0</strong></span>
-            </div>
-            <div class="btn-group compact-gap">
-              <button id="btn-restart" class="mecha-btn primary">再次挑战本关</button>
-              <button id="btn-gameover-hangar" class="mecha-btn gold">⚙ 进入仓库购买战神 / 改造</button>
-              <button id="btn-gameover-menu" class="mecha-btn steel">返回选关菜单</button>
-            </div>
-          </div>
-        </div>
+        <a class="card raiden" href="/raiden.html">
+          <div class="icon">✈️</div>
+          <span class="age">⚡ 街机弹幕射击</span>
+          <h2>雷霆战机：星际战神</h2>
+          <p>3D 金属机甲空战、5 大星域关卡与 Boss 挑战、收集星币解锁「雷霆战神」与强化火力改装！</p>
+          <div class="cta">驾驶战机出击 🚀</div>
+        </a>
       </div>
     </div>
-
-    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>🦄 独角兽魔法乐园 | 小公主的彩虹游乐场</title>
+  </head>
+  <body>
+    <div id="unicorn-app">
+      <div class="fairy-shell">
+        <!-- Top Bar -->
+        <header class="top-bar">
+          <div class="top-left">
+            <a class="home-pill" href="/" title="返回游戏大厅">🏠</a>
+            <div class="star-jar">
+              <span class="star-icon">⭐</span>
+              <span id="star-count">0</span>
+            </div>
+          </div>
+          <div class="brand-title">🦄 独角兽魔法乐园</div>
+          <div class="top-right">
+            <button id="btn-voice" class="util-pill" title="开关温柔语音夸奖">🗣️ 语音开</button>
+            <button id="btn-mute" class="util-pill icon-only" title="开关音乐音效">🔊</button>
+          </div>
+        </header>
+
+        <!-- Main Interactive Stage -->
+        <main class="stage-wrap">
+          <canvas id="stage-canvas"></canvas>
+          <canvas id="paint-canvas" class="hidden"></canvas>
+          <div id="joy-banner" class="joy-banner hidden">✨ 欢迎来到独角兽魔法乐园！</div>
+          <button id="btn-exit-fullscreen" class="exit-fs-btn hidden" title="退出全屏 (ESC)">✕ 退出全屏</button>
+        </main>
+
+        <!-- Mode-Specific Chunky Controls -->
+        <section id="mode-controls" class="mode-controls"></section>
+
+        <!-- 4 Huge Kid-Friendly Bottom Mode Tabs -->
+        <nav class="bottom-nav" aria-label="玩法切换">
+          <button class="nav-tab active" data-mode="bubbles">
+            <span class="tab-emoji">🫧</span>
+            <span class="tab-label">魔法泡泡</span>
+          </button>
+          <button class="nav-tab" data-mode="dressup">
+            <span class="tab-emoji">🦄</span>
+            <span class="tab-label">独角兽换装</span>
+          </button>
+          <button class="nav-tab" data-mode="piano">
+            <span class="tab-emoji">🎹</span>
+            <span class="tab-label">彩虹魔法琴</span>
+          </button>
+          <button class="nav-tab" data-mode="paint">
+            <span class="tab-emoji">🎨</span>
+            <span class="tab-label">星空画板</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+
+    <script type="module" src="/src/unicorn/app.ts"></script>
+  </body>
+</html>
