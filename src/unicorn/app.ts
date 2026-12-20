@@ -1,7 +1,8 @@
 import './style.css';
+import { BathMode, CakeMode, EggsMode, ExtraModeHost } from './extraModes';
 import { MagicSound } from './sound';
 
-type Mode = 'bubbles' | 'dressup' | 'piano' | 'paint';
+type Mode = 'bubbles' | 'dressup' | 'cake' | 'bath' | 'eggs' | 'piano' | 'paint';
 
 interface SparkleParticle {
   x: number;
@@ -210,6 +211,21 @@ let lastPaintX = 0;
 let lastPaintY = 0;
 let paintHue = 0;
 let paintSoundThrottle = 0;
+
+// Extra 3 kid-friendly modes (Cake Bakery, Pet Bath, Surprise Magic Eggs)
+const extraHost: ExtraModeHost = {
+  sound: SOUND,
+  getSize: () => ({ w: logicalW, h: logicalH }),
+  addStars: (n = 1) => addStars(n),
+  showBanner: (text: string) => showBanner(text),
+  spawnSparkles: (x, y, count, palette, speedMax) => spawnSparkles(x, y, count, palette, speedMax),
+  drawStarShape: (c, r) => drawStarShape(c, r),
+  drawHeartShape: (c, r) => drawHeartShape(c, r),
+  rerenderControls: () => renderModeControls(),
+};
+const cakeMode = new CakeMode(extraHost);
+const bathMode = new BathMode(extraHost);
+const eggsMode = new EggsMode(extraHost);
 
 // ---- Helpers ----
 function resizeCanvases(): void {
@@ -1259,6 +1275,12 @@ function loop(now: number): void {
     updateAndDrawBubbles(dt);
   } else if (currentMode === 'dressup') {
     updateAndDrawDressUp(dt);
+  } else if (currentMode === 'cake') {
+    cakeMode.updateAndDraw(ctx, dt, time);
+  } else if (currentMode === 'bath') {
+    bathMode.updateAndDraw(ctx, dt, time);
+  } else if (currentMode === 'eggs') {
+    eggsMode.updateAndDraw(ctx, dt, time);
   } else if (currentMode === 'piano') {
     updateAndDrawPiano(dt);
   } else {
@@ -1399,6 +1421,12 @@ function renderModeControls(): void {
       });
     }
     modeControls.appendChild(rowOpts);
+  } else if (currentMode === 'cake') {
+    cakeMode.renderControls(modeControls);
+  } else if (currentMode === 'bath') {
+    bathMode.renderControls(modeControls);
+  } else if (currentMode === 'eggs') {
+    eggsMode.renderControls(modeControls);
   } else if (currentMode === 'piano') {
     const row = document.createElement('div');
     row.className = 'ctrl-row-wrap';
@@ -1518,6 +1546,12 @@ function setMode(mode: Mode): void {
   } else if (mode === 'dressup') {
     unicornJump = 0.8;
     showBanner('🦄 给小独角兽换漂亮衣服、喂小零食吧！');
+  } else if (mode === 'cake') {
+    cakeMode.onEnter();
+  } else if (mode === 'bath') {
+    bathMode.onEnter();
+  } else if (mode === 'eggs') {
+    eggsMode.onEnter();
   } else if (mode === 'piano') {
     songStep = 0;
     showBanner('🎹 跟着闪亮星星敲琴键，就能弹儿歌放烟花！');
@@ -1543,6 +1577,12 @@ stageCanvas.addEventListener('pointerdown', (e) => {
 
   if (currentMode === 'bubbles') {
     popBubbleAt(x, y);
+  } else if (currentMode === 'cake') {
+    cakeMode.onPointerDown(x, y);
+  } else if (currentMode === 'bath') {
+    bathMode.onPointerDown(x, y);
+  } else if (currentMode === 'eggs') {
+    eggsMode.onPointerDown(x, y);
   } else if (currentMode === 'dressup') {
     // Tapping the unicorn makes her giggle & jump with hearts!
     unicornJump = 1;
@@ -1578,6 +1618,8 @@ stageCanvas.addEventListener('pointermove', (e) => {
         break;
       }
     }
+  } else if (currentMode === 'bath') {
+    bathMode.onPointerMove(x, y);
   } else if (currentMode === 'piano') {
     const { padX, gap, keyW, keyTop } = getPianoLayout();
     if (y >= keyTop) {
@@ -1592,6 +1634,11 @@ stageCanvas.addEventListener('pointermove', (e) => {
 
 stageCanvas.addEventListener('pointerup', () => {
   lastSwipedPianoKey = -1;
+  bathMode.onPointerUp();
+});
+stageCanvas.addEventListener('pointercancel', () => {
+  lastSwipedPianoKey = -1;
+  bathMode.onPointerUp();
 });
 
 paintCanvas.addEventListener('pointerdown', (e) => {

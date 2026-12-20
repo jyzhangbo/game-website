@@ -3,7 +3,14 @@ export const GAME_HEIGHT = 720;
 
 export type GameState = 'menu' | 'playing' | 'paused' | 'gameover' | 'victory';
 
-export type ShipId = 'falcon' | 'raptor' | 'phantom' | 'valkyrie';
+export type ShipId =
+  | 'falcon'
+  | 'raptor'
+  | 'phantom'
+  | 'valkyrie'
+  | 'frostdragon'
+  | 'seraphim'
+  | 'celestial';
 
 export type UpgradeKey = 'firepower' | 'armor' | 'engine' | 'bomb';
 
@@ -119,6 +126,10 @@ export interface Bullet {
     | 'laser'
     | 'lightning'
     | 'starbeam'
+    | 'icebeam'
+    | 'ice_shard'
+    | 'solarbeam'
+    | 'prismbeam'
     | 'missile'
     | 'star_missile'
     | 'enemy_orb'
@@ -174,6 +185,15 @@ export interface LaserHazard {
   damage: number;
   hasHitPlayer?: boolean;
   color: string;
+}
+
+export interface PlayerBeam {
+  x: number;
+  y: number;
+  width: number;
+  hitHalfWidth: number;
+  shipId: ShipId;
+  impactYs: number[];
 }
 
 export interface PowerUp {

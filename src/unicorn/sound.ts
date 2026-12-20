@@ -158,6 +158,54 @@ export class MagicSound {
     this.playNote(f, 0.18, 0.05);
   }
 
+  /** Cute wooden tap / egg crack sound */
+  public playEggCrack(stage = 1): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(280 + stage * 110, now);
+    osc.frequency.exponentialRampToValueAtTime(140 + stage * 60, now + 0.08);
+    gain.gain.setValueAtTime(0.16, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.1);
+  }
+
+  /** Gentle bubbly water splash for pet bath */
+  public playWaterSplash(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    const base = 420 + Math.random() * 240;
+    osc.frequency.setValueAtTime(base, now);
+    osc.frequency.exponentialRampToValueAtTime(base * 1.65, now + 0.06);
+    gain.gain.setValueAtTime(0.07, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.08);
+  }
+
+  /** Celebratory short Happy Birthday music-box chime */
+  public playBirthdayChime(): void {
+    const notes = [0, 0, 1, 0, 3, 2];
+    const times = [0, 220, 440, 740, 1040, 1340];
+    notes.forEach((n, idx) => {
+      window.setTimeout(() => {
+        this.playNote(this.scale[n], 0.45, 0.15);
+      }, times[idx]);
+    });
+  }
+
   /** Gentle encouraging Chinese voice (throttled so it never talks over itself) */
   public praise(phrase: string, force = false): void {
     if (this.muted || !this.voiceEnabled || !('speechSynthesis' in window)) return;

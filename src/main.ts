@@ -177,7 +177,7 @@ const game = new RaidenGame(canvas, (snap: HudSnapshot) => {
     const hasNext = snap.stageId < STAGE_CATALOG.length;
     btnNextStage.textContent = hasNext
       ? `挑战下一关 · STAGE ${snap.stageId + 1}`
-      : '再次挑战终极星域 · STAGE 5';
+      : `再次挑战终极圣殿 · STAGE ${STAGE_CATALOG.length}`;
   }
 
   if (snap.state === 'gameover') {
@@ -215,7 +215,10 @@ function renderStageSelector(): void {
 
   menuStageTitle.textContent = `第 ${stage.id} 关 · ${stage.name}`;
   menuStageMech.textContent = stage.mechanicsTag;
-  menuStageStars.textContent = '★'.repeat(stage.difficultyStars) + '☆'.repeat(5 - stage.difficultyStars);
+  menuStageStars.textContent =
+    stage.difficultyStars <= 5
+      ? '★'.repeat(stage.difficultyStars) + '☆'.repeat(5 - stage.difficultyStars)
+      : `🔥 炼狱 LV.${stage.difficultyStars}`;
 
   const powerOk = myPower >= stage.recommendedPower * 0.85;
   menuStageRec.className = `stage-rec ${powerOk ? 'ok' : 'warn'}`;
@@ -276,19 +279,41 @@ function spawnPreviewSalvo(shipId: ShipId, cx: number, cy: number): void {
     push(-24, -10, -75, -320, 'flame', '#ef4444', '#f97316');
     push(24, -10, 75, -320, 'flame', '#ef4444', '#f97316');
   } else if (shipId === 'phantom') {
-    push(0, -34, 0, -420, 'lightning', '#22d3ee', '#38bdf8');
     push(-16, -20, -50, -350, 'plasma', '#c084fc', '#a855f7');
     push(16, -20, 50, -350, 'plasma', '#c084fc', '#a855f7');
     push(-26, -10, -105, -320, 'plasma', '#e879f9', '#a855f7');
     push(26, -10, 105, -320, 'plasma', '#e879f9', '#a855f7');
-  } else {
-    push(0, -38, 0, -450, 'starbeam', '#e879f9', '#facc15');
-    push(-18, -24, -30, -380, 'laser', '#38bdf8', '#7dd3fc');
-    push(18, -24, 30, -380, 'laser', '#38bdf8', '#7dd3fc');
+  } else if (shipId === 'valkyrie') {
+    push(-18, -24, -35, -380, 'plasma', '#38bdf8', '#7dd3fc');
+    push(18, -24, 35, -380, 'plasma', '#38bdf8', '#7dd3fc');
     push(-52, -14, -14, -390, 'plasma', '#e879f9', '#d946ef');
     push(52, -14, 14, -390, 'plasma', '#e879f9', '#d946ef');
     push(-28, -10, -100, -330, 'plasma', '#facc15', '#f97316');
     push(28, -10, 100, -330, 'plasma', '#facc15', '#f97316');
+  } else if (shipId === 'frostdragon') {
+    push(-18, -22, -45, -390, 'ice_shard', '#67e8f9', '#22d3ee');
+    push(18, -22, 45, -390, 'ice_shard', '#67e8f9', '#22d3ee');
+    push(-54, -12, -15, -400, 'ice_shard', '#a5f3fc', '#38bdf8');
+    push(54, -12, 15, -400, 'ice_shard', '#a5f3fc', '#38bdf8');
+    push(-30, -10, -110, -340, 'ice_shard', '#38bdf8', '#0284c7');
+    push(30, -10, 110, -340, 'ice_shard', '#38bdf8', '#0284c7');
+  } else if (shipId === 'seraphim') {
+    push(-18, -26, -32, -410, 'flame', '#fde047', '#f97316');
+    push(18, -26, 32, -410, 'flame', '#fde047', '#f97316');
+    push(-58, -16, -12, -410, 'flame', '#fde047', '#f97316');
+    push(58, -16, 12, -410, 'flame', '#fde047', '#f97316');
+    push(-30, -10, -115, -350, 'flame', '#f43f5e', '#fb923c');
+    push(30, -10, 115, -350, 'flame', '#f43f5e', '#fb923c');
+  } else {
+    // 创世星皇 (center continuous prism beam drawn by drawHangarMegaBeam)
+    push(-18, -24, -35, -420, 'plasma', '#38bdf8', '#7dd3fc');
+    push(18, -24, 35, -420, 'plasma', '#e879f9', '#f0abfc');
+    push(-46, -20, -10, -420, 'plasma', '#38bdf8', '#38bdf8');
+    push(46, -20, 10, -420, 'plasma', '#38bdf8', '#38bdf8');
+    push(-68, -4, -18, -410, 'plasma', '#facc15', '#facc15');
+    push(68, -4, 18, -410, 'plasma', '#facc15', '#facc15');
+    push(-30, -10, -110, -350, 'plasma', '#34d399', '#6ee7b7');
+    push(30, -10, 110, -350, 'plasma', '#f43f5e', '#fb7185');
   }
 }
 
@@ -397,16 +422,16 @@ function renderHangarUI(): void {
   previewShipDesc.textContent = `${def.description}${def.startShield ? ' · 开局自带能量护盾' : ''}`;
 
   statAtkVal.textContent = stats.atk.toLocaleString();
-  statAtkFill.style.width = `${Math.min(100, (stats.atk / 3500) * 100).toFixed(1)}%`;
+  statAtkFill.style.width = `${Math.min(100, (stats.atk / 6000) * 100).toFixed(1)}%`;
 
   statHpVal.textContent = stats.hp.toLocaleString();
-  statHpFill.style.width = `${Math.min(100, (stats.hp / 8000) * 100).toFixed(1)}%`;
+  statHpFill.style.width = `${Math.min(100, (stats.hp / 10000) * 100).toFixed(1)}%`;
 
   statSpdVal.textContent = String(stats.spd);
-  statSpdFill.style.width = `${Math.min(100, (stats.spd / 500) * 100).toFixed(1)}%`;
+  statSpdFill.style.width = `${Math.min(100, (stats.spd / 540) * 100).toFixed(1)}%`;
 
   statBombVal.textContent = stats.bomb.toLocaleString();
-  statBombFill.style.width = `${Math.min(100, (stats.bomb / 11000) * 100).toFixed(1)}%`;
+  statBombFill.style.width = `${Math.min(100, (stats.bomb / 12500) * 100).toFixed(1)}%`;
 
   shipDots.innerHTML = '';
   for (const ship of SHIP_CATALOG) {

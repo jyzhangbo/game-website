@@ -13,6 +13,9 @@ const SPRITE_URLS: Record<SpriteKey, string> = {
   raptor: '/sprites/raptor.jpg',
   phantom: '/sprites/phantom.jpg',
   valkyrie: '/sprites/valkyrie.jpg',
+  frostdragon: '/sprites/frostdragon.jpg',
+  seraphim: '/sprites/seraphim.jpg',
+  celestial: '/sprites/celestial.jpg',
   boss: '/sprites/boss.jpg',
   enemy_scout: '/sprites/enemy_scout.jpg',
   enemy_striker: '/sprites/enemy_striker.jpg',
@@ -32,7 +35,8 @@ export function setupHiDpiCanvas(
   logicalW: number,
   logicalH: number
 ): { ctx: CanvasRenderingContext2D; dpr: number } {
-  const dpr = Math.max(2, Math.min(3, window.devicePixelRatio || 2));
+  // 2x HiDPI (960x1440) is razor-sharp while cutting fill-rate cost by >2x vs 3x
+  const dpr = Math.max(1.5, Math.min(2, window.devicePixelRatio || 2));
   canvas.width = Math.round(logicalW * dpr);
   canvas.height = Math.round(logicalH * dpr);
   const ctx = canvas.getContext('2d')!;
