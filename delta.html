@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>三角洲行动 3D：烽火地带 | DELTA FORCE 3D</title>
+  </head>
+  <body>
+    <div id="delta-app">
+      <div class="viewport">
+        <canvas id="delta-canvas"></canvas>
+
+        <!-- Red Damage Vignette -->
+        <div id="damage-vignette" class="damage-vignette"></div>
+
+        <!-- Center FPS Crosshair & Hit Marker -->
+        <div id="fps-crosshair" class="fps-crosshair hidden">
+          <span class="ch-line top"></span>
+          <span class="ch-line bottom"></span>
+          <span class="ch-line left"></span>
+          <span class="ch-line right"></span>
+          <span class="ch-dot"></span>
+          <div id="hit-marker" class="hit-marker hidden">✕</div>
+        </div>
+
+        <!-- Circular Search Progress Bar (Delta Force style!) -->
+        <div id="search-overlay" class="search-overlay hidden">
+          <div class="search-title">🔍 正在搜索 · <span id="search-label">保险箱</span></div>
+          <div class="search-track"><div id="search-fill" class="search-fill"></div></div>
+        </div>
+
+        <!-- Click-to-Resume Pointer Lock Overlay (when user presses ESC during 3D FPS) -->
+        <div id="pause-lock-overlay" class="pause-lock hidden">
+          <div class="pause-card">
+            <div class="pause-tag">3D 视角已解锁（ESC）</div>
+            <h3>点击恢复第一人称瞄准</h3>
+            <p class="muted">鼠标控制 3D 视角 · 左键射击 · 右键全息开镜 · Q 干员技能 · F 搜箱</p>
+            <div class="pause-btns">
+              <button id="btn-resume-lock" class="deploy-btn">🎯 继续战斗</button>
+              <button id="btn-pause-abort" class="steel-btn">撤出返回特勤处</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- In-Raid Tactical HUD -->
+        <div id="hud" class="hud hidden">
+          <div class="hud-top">
+            <div class="hud-panel">
+              <div class="hud-row">
+                <span id="hud-map" class="tag-emerald">零号大坝</span>
+                <span id="hud-timer" class="mono">08:00</span>
+                <span class="mono muted">击杀 <strong id="hud-kills">0</strong></span>
+              </div>
+              <div class="loot-summary">
+                <span>背包价值</span>
+                <strong id="hud-bag-val" class="gold">¥0</strong>
+                <span id="hud-safebox" class="safe-tag">安全箱: 空</span>
+              </div>
+              <div id="hud-loot-strip" class="loot-strip"></div>
+            </div>
+
+            <div class="hud-top-right-col">
+              <div class="hud-top-btns">
+                <button id="btn-mute" class="tac-icon-btn" title="静音 (M)">🔊</button>
+                <span class="esc-hint">ESC 暂停/返回</span>
+              </div>
+              <div class="minimap-frame">
+                <canvas id="minimap-canvas" width="176" height="126"></canvas>
+                <div class="minimap-legend">🟢撤离 🟡保险箱 🔴敌兵</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Toast / Kill / Loot notification -->
+          <div id="hud-toast" class="hud-toast hidden"></div>
+
+          <!-- Red Collectible Alert Banner -->
+          <div id="red-alert" class="red-alert hidden">
+            <span class="red-badge">🔴 大红典藏</span>
+            <span id="red-alert-text">摸出非洲之心 ¥480,000！快冲向绿烟撤离点！</span>
+          </div>
+
+          <!-- Extraction Countdown Banner -->
+          <div id="extract-banner" class="extract-banner hidden">
+            <div class="ex-title">🚁 正在撤离 · <span id="extract-zone-name">东侧撤离点</span></div>
+            <div id="extract-countdown" class="ex-time">5.0s</div>
+            <div class="ex-sub">坚守绿烟撤离圈！警戒周边敌兵靠近</div>
+          </div>
+
+          <!-- Interact Prompt -->
+          <div id="interact-prompt" class="interact-prompt hidden">按 [F] 搜索保险箱</div>
+
+          <div class="hud-bottom">
+            <div class="vitals-box">
+              <div class="bar-line">
+                <span class="bar-lbl">HP</span>
+                <div class="bar-track"><div id="bar-hp" class="bar-fill hp"></div></div>
+                <span id="val-hp" class="bar-num">100</span>
+              </div>
+              <div class="bar-line">
+                <span class="bar-lbl">ARM</span>
+                <div class="bar-track"><div id="bar-armor" class="bar-fill arm"></div></div>
+                <span id="val-armor" class="bar-num">55</span>
+              </div>
+              <div class="bar-line">
+                <span class="bar-lbl">STA</span>
+                <div class="bar-track thin"><div id="bar-sta" class="bar-fill sta"></div></div>
+                <span id="val-sta" class="bar-num">100</span>
+              </div>
+            </div>
+
+            <!-- Operator Skill Center Slot ([Q]) -->
+            <div class="skill-hud-box">
+              <div class="skill-key"><kbd>Q</kbd> <span id="hud-op-icon">🐺</span> <span id="hud-op-name">红狼</span></div>
+              <div id="hud-skill-name" class="skill-name">动力外骨骼 + 三联手炮</div>
+              <div id="hud-skill-status" class="skill-status ready">就绪 READY</div>
+            </div>
+
+            <div class="tactical-right">
+              <div class="gadgets-row">
+                <span class="gadget-pill"><kbd>右键</kbd> 开镜</span>
+                <span class="gadget-pill"><kbd>G</kbd> 💥 <strong id="cnt-nade">3</strong></span>
+                <span class="gadget-pill"><kbd>H</kbd> 💉 <strong id="cnt-med">3</strong></span>
+                <span class="gadget-pill"><kbd>V</kbd> 🛡️ <strong id="cnt-plate">2</strong></span>
+              </div>
+              <div class="ammo-box">
+                <span id="hud-weapon" class="weapon-lbl">CAR-15 突击步枪</span>
+                <div class="ammo-readout">
+                  <strong id="hud-ammo">30</strong>
+                  <span id="hud-mag">/ 30</span>
+                  <span id="hud-reloading" class="reload-tag hidden">换弹中</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pre-Raid Lobby / 特勤处整备大厅 -->
+        <div id="screen-lobby" class="overlay">
+          <div class="lobby-shell">
+            <header class="lobby-header">
+              <div class="lobby-brand">
+                <a class="home-link" href="/" title="返回游戏大厅">🏠</a>
+                <div>
+                  <h1>三角洲行动 3D：烽火地带</h1>
+                  <div class="lobby-sub">DELTA FORCE 3D // 第一人称 3D 战术搜打撤 · 特勤处</div>
+                </div>
+              </div>
+              <div class="lobby-wallet">
+                <div class="wallet-chip">哈夫币 <strong id="lobby-money">¥15,000</strong></div>
+                <div class="stat-chip">成功撤离 <strong id="lobby-extracts">0</strong></div>
+                <div class="stat-chip red">摸出大红 <strong id="lobby-reds">0</strong></div>
+              </div>
+            </header>
+
+            <!-- 4 Classic Delta Force Operators -->
+            <div>
+              <div class="col-title">1. 选择特战干员（按 [Q] 释放专属技能）</div>
+              <div id="operator-list" class="operator-grid"></div>
+            </div>
+
+            <div class="lobby-grid">
+              <!-- Left: Map Select + 3D Controls -->
+              <section class="lobby-col">
+                <div class="col-title">2. 选择 3D 战区地图</div>
+                <div id="map-list" class="card-stack"></div>
+
+                <div class="briefing-card">
+                  <div class="brief-title">3D 第一人称操作速查</div>
+                  <div class="brief-grid">
+                    <span><kbd>WASD</kbd> 移动 · <kbd>Shift</kbd> 疾跑 · <kbd>Space</kbd> 跳跃</span>
+                    <span><kbd>左键</kbd> 射击(爆头2.2倍) · <kbd>右键</kbd> 全息开镜</span>
+                    <span><kbd>Q</kbd> 干员主动技能 · <kbd>C</kbd> 红狼滑铲 · <kbd>R</kbd> 换弹</span>
+                    <span><kbd>F</kbd> 搜保险箱 · <kbd>G</kbd> 破片手雷 · <kbd>H</kbd> 医疗 · <kbd>V</kbd> 修甲</span>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Right: Armory (Weapons & Armor) -->
+              <section class="lobby-col">
+                <div class="col-title">3. 特勤处军械库（3D 枪械 & 防弹衣）</div>
+                <div id="weapon-list" class="shop-grid"></div>
+                <div class="col-title mt">防弹护甲</div>
+                <div id="armor-list" class="shop-grid cols-3"></div>
+              </section>
+            </div>
+
+            <footer class="lobby-footer">
+              <div class="deploy-hint">
+                💡 抬头寻找<strong>冲天绿色烟柱</strong>即为撤离点！阵亡时最贵 <strong>1 件战利品</strong>自动入<strong>安全箱</strong>保底带出。
+              </div>
+              <button id="btn-deploy" class="deploy-btn">🎯 部署进入 3D 烽火地带</button>
+            </footer>
+          </div>
+        </div>
+
+        <!-- Post-Raid Result Overlay -->
+        <div id="screen-result" class="overlay hidden">
+          <div class="result-panel">
+            <div id="res-badge" class="res-badge ok">EXTRACTION SUCCESSFUL</div>
+            <h2 id="res-title">🚁 撤离成功！</h2>
+            <p id="res-sub" class="res-sub">全部战利品已安全运回特勤处并折现为哈夫币</p>
+
+            <div class="res-kpis">
+              <div class="kpi">
+                <span>带出总价值</span>
+                <strong id="res-value" class="gold">¥0</strong>
+              </div>
+              <div class="kpi">
+                <span>淘汰敌兵</span>
+                <strong id="res-kills">0</strong>
+              </div>
+              <div class="kpi">
+                <span>哈夫币余额</span>
+                <strong id="res-total-money" class="emerald">¥0</strong>
+              </div>
+            </div>
+
+            <div id="res-loot-list" class="res-loot-list"></div>
+
+            <div class="res-actions">
+              <button id="btn-again" class="deploy-btn">🎯 再次部署 3D 行动</button>
+              <button id="btn-back-lobby" class="steel-btn">返回特勤处换干员/买枪</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/delta/main.ts"></script>
+  </body>
+</html>

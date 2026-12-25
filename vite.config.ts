@@ -15,6 +15,7 @@ export default defineConfig({
         main: resolve(rootDir, 'index.html'),
         raiden: resolve(rootDir, 'raiden.html'),
         unicorn: resolve(rootDir, 'unicorn.html'),
+        delta: resolve(rootDir, 'delta.html'),
       },
     },
   },
