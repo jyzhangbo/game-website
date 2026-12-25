@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LootBoxSpec, MapDef, WeaponId } from './data';
 
-/** Converts 2D tactical map coordinates (1760x1240) to realistic 3D meters (~110m x 78m) */
+/** Converts 2D tactical map coordinates (1860x1320) to realistic 3D meters */
 export const WORLD_SCALE = 1 / 16;
 
 export function to3DX(x2d: number): number {
@@ -13,73 +13,293 @@ export function to3DZ(y2d: number): number {
 }
 
 function makeProceduralTexture(
+  size: number,
   drawFn: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
   repeatX = 1,
   repeatY = 1
 ): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
+  c.width = size;
+  c.height = size;
   const ctx = c.getContext('2d')!;
-  drawFn(ctx, 256, 256);
+  drawFn(ctx, size, size);
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }
 
+function createSkyDome(isSpace: boolean): THREE.Mesh {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+
+  const grad = ctx.createLinearGradient(0, 0, 0, 256);
+  if (isSpace) {
+    // Bright desert-aerospace daylight like Space City in the reference video!
+    grad.addColorStop(0.0, '#3f78b5');
+    grad.addColorStop(0.32, '#73a8da');
+    grad.addColorStop(0.5, '#c8dce8');
+    grad.addColorStop(0.56, '#e5d8c0');
+    grad.addColorStop(0.7, '#d4be98');
+    grad.addColorStop(1.0, '#a89171');
+  } else {
+    // Crisp alpine daylight for Zero Dam
+    grad.addColorStop(0.0, '#3b6ea5');
+    grad.addColorStop(0.35, '#87b2d9');
+    grad.addColorStop(0.52, '#d6e3ea');
+    grad.addColorStop(0.62, '#9ca8a0');
+    grad.addColorStop(1.0, '#5a635d');
+  }
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 256);
+
+  // Soft wispy daylight clouds
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  for (let i = 0; i < 18; i++) {
+    const cx = Math.random() * 512;
+    const cy = 28 + Math.random() * 82;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 24 + Math.random() * 54, 5 + Math.random() * 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Sun disc bloom
+  const sx = 350;
+  const sy = 76;
+  const sunGlow = ctx.createRadialGradient(sx, sy, 4, sx, sy, 52);
+  sunGlow.addColorStop(0, 'rgba(255, 252, 232, 0.95)');
+  sunGlow.addColorStop(0.3, 'rgba(255, 240, 200, 0.45)');
+  sunGlow.addColorStop(1, 'rgba(255, 240, 200, 0)');
+  ctx.fillStyle = sunGlow;
+  ctx.beginPath();
+  ctx.arc(sx, sy, 52, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.Mesh(
+    new THREE.SphereGeometry(165, 24, 16),
+    new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false })
+  );
+}
+
+/** High-res 512x512 weathered concrete/asphalt with white traffic lanes & yellow safety lines */
 export function createGroundTexture(isSpace: boolean): THREE.CanvasTexture {
   return makeProceduralTexture(
+    512,
     (ctx, w, h) => {
-      ctx.fillStyle = isSpace ? '#1e2736' : '#323832';
+      ctx.fillStyle = isSpace ? '#8a8d8a' : '#6f746f';
       ctx.fillRect(0, 0, w, h);
-      // Asphalt / industrial concrete grain
-      for (let i = 0; i < 1600; i++) {
+
+      // Asphalt grit & aggregate speckles
+      for (let i = 0; i < 6500; i++) {
         const x = Math.random() * w;
         const y = Math.random() * h;
-        const v = Math.random() > 0.5 ? 255 : 0;
-        ctx.fillStyle = `rgba(${v},${v},${v},${0.03 + Math.random() * 0.04})`;
+        const light = Math.random() > 0.48;
+        ctx.fillStyle = light
+          ? `rgba(255,252,240,${0.03 + Math.random() * 0.05})`
+          : `rgba(25,28,32,${0.04 + Math.random() * 0.06})`;
         ctx.fillRect(x, y, 2, 2);
       }
-      // Subtle concrete slab joints
-      ctx.strokeStyle = isSpace ? 'rgba(56, 189, 248, 0.14)' : 'rgba(15, 23, 42, 0.25)';
+
+      // Cracks & expansion joints
+      ctx.strokeStyle = 'rgba(30, 34, 38, 0.28)';
       ctx.lineWidth = 2;
-      ctx.strokeRect(1, 1, w - 2, h - 2);
+      ctx.strokeRect(2, 2, w - 4, h - 4);
       ctx.beginPath();
       ctx.moveTo(0, h / 2);
       ctx.lineTo(w, h / 2);
       ctx.moveTo(w / 2, 0);
       ctx.lineTo(w / 2, h);
       ctx.stroke();
+
+      // Subtle random weathered crack lines
+      ctx.strokeStyle = 'rgba(28, 30, 32, 0.35)';
+      ctx.lineWidth = 1.2;
+      for (let c = 0; c < 6; c++) {
+        let px = Math.random() * w;
+        let py = Math.random() * h;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        for (let s = 0; s < 5; s++) {
+          px += (Math.random() - 0.5) * 44;
+          py += (Math.random() - 0.5) * 44;
+          ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+
+      // Crisp road markings (white dashed lane + yellow industrial border)
+      ctx.fillStyle = isSpace ? 'rgba(248, 250, 252, 0.65)' : 'rgba(241, 245, 249, 0.4)';
+      for (let x = 24; x < w; x += 128) {
+        ctx.fillRect(x, h - 18, 64, 6);
+      }
+      ctx.fillStyle = isSpace ? 'rgba(234, 179, 8, 0.55)' : 'rgba(217, 119, 6, 0.45)';
+      ctx.fillRect(0, 8, w, 5);
     },
-    36,
-    26
+    18,
+    13
   );
 }
 
-export function createWallTexture(isSpace: boolean): THREE.CanvasTexture {
+/** High-res HAAVK aerospace matte panel walls with glass window bands & stencils */
+export function createHaavkWallTexture(isSpace: boolean, stencil: string): THREE.CanvasTexture {
   return makeProceduralTexture(
+    512,
     (ctx, w, h) => {
-      ctx.fillStyle = isSpace ? '#2b394f' : '#575f5c';
+      // Matte off-white/slate-grey aerospace cladding
+      ctx.fillStyle = isSpace ? '#d4dce3' : '#9ca5a1';
       ctx.fillRect(0, 0, w, h);
 
-      // Concrete/metal horizontal armor panels
-      for (let y = 0; y < h; y += 64) {
-        ctx.fillStyle = y % 128 === 0 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.06)';
-        ctx.fillRect(0, y, w, 64);
-        ctx.fillStyle = 'rgba(0,0,0,0.22)';
-        ctx.fillRect(0, y, w, 3);
+      // Subtle vertical architectural seam lines
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.28)';
+      ctx.lineWidth = 3;
+      for (let x = 0; x < w; x += 128) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
       }
-      // Tactical warning stripe near bottom
-      ctx.fillStyle = isSpace ? '#0284c7' : '#d97706';
-      ctx.fillRect(0, h - 26, w, 10);
-      // Weathered noise
-      for (let i = 0; i < 650; i++) {
-        ctx.fillStyle = `rgba(0,0,0,${Math.random() * 0.08})`;
-        ctx.fillRect(Math.random() * w, Math.random() * h, 3, 3);
+
+      // Horizontal dark steel mid-trim & reflective window band
+      ctx.fillStyle = isSpace ? '#334155' : '#3f4a45';
+      ctx.fillRect(0, 148, w, 92);
+
+      // Reflective sky glass tint inside band
+      const glassGrad = ctx.createLinearGradient(0, 154, 0, 234);
+      glassGrad.addColorStop(0, isSpace ? '#60a5fa' : '#64748b');
+      glassGrad.addColorStop(0.5, isSpace ? '#1e3a5f' : '#263238');
+      glassGrad.addColorStop(1, '#0f172a');
+      ctx.fillStyle = glassGrad;
+      for (let x = 16; x < w; x += 128) {
+        ctx.fillRect(x, 156, 96, 74);
+        // Subtle window mullion reflection
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.fillRect(x + 8, 160, 18, 66);
+        ctx.fillStyle = glassGrad;
       }
+
+      // Lower HAAVK cobalt-blue / safety-orange architectural stripe
+      ctx.fillStyle = isSpace ? '#1d4ed8' : '#d97706';
+      ctx.fillRect(0, h - 78, w, 18);
+      ctx.fillStyle = isSpace ? '#334155' : '#475569';
+      ctx.fillRect(0, h - 60, w, 60);
+
+      // Bold architectural stencil signage (HAAVK / H4 / ZERO DAM)
+      ctx.fillStyle = isSpace ? '#0f172a' : '#1e293b';
+      ctx.font = 'bold 52px "Segoe UI", sans-serif';
+      ctx.fillText(stencil, 28, 96);
+
+      // Minimalist diamond emblem
+      ctx.fillStyle = isSpace ? '#2563eb' : '#ea580c';
+      ctx.beginPath();
+      ctx.moveTo(w - 58, 52);
+      ctx.lineTo(w - 30, 80);
+      ctx.lineTo(w - 58, 108);
+      ctx.lineTo(w - 86, 80);
+      ctx.closePath();
+      ctx.fill();
+
+      // Fine concrete weathering at base
+      for (let i = 0; i < 800; i++) {
+        ctx.fillStyle = `rgba(0,0,0,${Math.random() * 0.06})`;
+        ctx.fillRect(Math.random() * w, h - Math.random() * 90, 3, 3);
+      }
+    },
+    1,
+    1
+  );
+}
+
+/** Corrugated HAAVK steel cargo container texture with recessed silver latches */
+function createContainerTexture(baseHex: string, label: string): THREE.CanvasTexture {
+  return makeProceduralTexture(
+    512,
+    (ctx, w, h) => {
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, w, h);
+
+      // Vertical corrugation ribs
+      for (let x = 0; x < w; x += 24) {
+        ctx.fillStyle = 'rgba(255,255,255,0.06)';
+        ctx.fillRect(x, 0, 8, h);
+        ctx.fillStyle = 'rgba(0,0,0,0.16)';
+        ctx.fillRect(x + 12, 0, 6, h);
+      }
+
+      // Steel perimeter frame
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+      ctx.lineWidth = 14;
+      ctx.strokeRect(7, 7, w - 14, h - 14);
+
+      // Recessed silver handles / latch boxes
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(80, h / 2 - 22, 22, 44);
+      ctx.fillRect(w - 102, h / 2 - 22, 22, 44);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(86, h / 2 - 14, 10, 28);
+      ctx.fillRect(w - 96, h / 2 - 14, 10, 28);
+
+      // Subtle stencil text
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.72)';
+      ctx.font = 'bold 34px "Segoe UI", sans-serif';
+      ctx.fillText(label, 148, 86);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(148, 98, 92, 6);
+    },
+    1,
+    1
+  );
+}
+
+/** Iconic lime-green HAAVK Space Chamber accent wall */
+function createLimeChamberTexture(): THREE.CanvasTexture {
+  return makeProceduralTexture(
+    512,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#4f9a3d';
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+      ctx.lineWidth = 4;
+      for (let x = 0; x < w; x += 128) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+      }
+
+      // Dark metallic HAAVK diamond logo centered
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.moveTo(w / 2, h / 2 - 76);
+      ctx.lineTo(w / 2 + 76, h / 2);
+      ctx.lineTo(w / 2, h / 2 + 76);
+      ctx.lineTo(w / 2 - 76, h / 2);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#84cc16';
+      ctx.beginPath();
+      ctx.moveTo(w / 2, h / 2 - 36);
+      ctx.lineTo(w / 2 + 36, h / 2);
+      ctx.lineTo(w / 2, h / 2 + 36);
+      ctx.lineTo(w / 2 - 36, h / 2);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 34px "Segoe UI", sans-serif';
+      ctx.fillText('SPACE CHAMBER', 112, 64);
+
+      // Safety orange baseboard stripe
+      ctx.fillStyle = '#ea580c';
+      ctx.fillRect(0, h - 26, w, 26);
     },
     1,
     1
@@ -93,107 +313,196 @@ export function buildMap3D(scene: THREE.Scene, map: MapDef): {
   const w3 = map.width * WORLD_SCALE;
   const d3 = map.height * WORLD_SCALE;
 
-  // Atmosphere sky + fog (Zero Dam = dusty tactical daylight; Space City = twilight sci-fi dusk)
-  scene.background = new THREE.Color(isSpace ? '#0c1629' : '#6c7c88');
-  scene.fog = new THREE.FogExp2(isSpace ? '#0d1930' : '#6a7984', isSpace ? 0.015 : 0.012);
+  // Bright daylight sky dome & crisp atmospheric haze
+  scene.add(createSkyDome(isSpace));
+  scene.background = new THREE.Color(isSpace ? '#a6c6de' : '#94b2cb');
+  scene.fog = new THREE.FogExp2(isSpace ? '#c9d7df' : '#b4c2c7', isSpace ? 0.0068 : 0.008);
 
-  // Lighting
+  // Crisp realistic outdoor daylight + directional sun shadows!
   const hemi = new THREE.HemisphereLight(
-    isSpace ? '#93c5fd' : '#e2e8f0',
-    isSpace ? '#1e293b' : '#3f453e',
-    isSpace ? 0.95 : 1.05
+    isSpace ? '#dbeafe' : '#e2e8f0',
+    isSpace ? '#7a7262' : '#4f544a',
+    1.1
   );
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(isSpace ? '#bae6fd' : '#fff5e0', isSpace ? 1.25 : 1.45);
-  sun.position.set(w3 * 0.7, 52, d3 * 0.2);
+  const sun = new THREE.DirectionalLight('#fff8e6', 1.65);
+  sun.position.set(w3 * 0.85, 62, d3 * 0.15);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.near = 10;
+  sun.shadow.camera.far = 210;
+  sun.shadow.camera.left = -85;
+  sun.shadow.camera.right = 85;
+  sun.shadow.camera.top = 75;
+  sun.shadow.camera.bottom = -75;
+  sun.shadow.bias = -0.0005;
   scene.add(sun);
 
-  const rim = new THREE.DirectionalLight(isSpace ? '#f43f5e' : '#7dd3fc', 0.35);
-  rim.position.set(-20, 18, d3);
-  scene.add(rim);
+  const fill = new THREE.DirectionalLight('#93c5fd', 0.45);
+  fill.position.set(-25, 22, d3);
+  scene.add(fill);
 
-  // Ground plane
+  // Weathered Asphalt Ground with Painted Markings
   const groundTex = createGroundTexture(isSpace);
   const groundMat = new THREE.MeshStandardMaterial({
     map: groundTex,
-    roughness: 0.9,
-    metalness: isSpace ? 0.25 : 0.05,
+    roughness: 0.92,
+    metalness: 0.04,
   });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(w3 + 24, d3 + 24), groundMat);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(w3 + 60, d3 + 60), groundMat);
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(w3 / 2, 0, d3 / 2);
+  ground.receiveShadow = true;
   scene.add(ground);
 
-  // Perimeter concrete boundary walls
-  const wallTex = createWallTexture(isSpace);
-  const perimMat = new THREE.MeshStandardMaterial({
-    map: wallTex,
-    roughness: 0.85,
-    metalness: isSpace ? 0.35 : 0.1,
+  // Exterior desert/terrain skirt beyond compound
+  const outerMat = new THREE.MeshStandardMaterial({
+    color: isSpace ? '#c8b08a' : '#586255',
+    roughness: 0.98,
   });
-  const perimH = 5.4;
+  const outerPlane = new THREE.Mesh(new THREE.PlaneGeometry(340, 340), outerMat);
+  outerPlane.rotation.x = -Math.PI / 2;
+  outerPlane.position.set(w3 / 2, -0.06, d3 / 2);
+  scene.add(outerPlane);
+
+  // High-res HAAVK & Container materials
+  const wallTexMain = createHaavkWallTexture(isSpace, isSpace ? 'HAAVK' : 'DAM-0');
+  const wallTexH4 = createHaavkWallTexture(isSpace, isSpace ? 'H4' : 'ADMIN');
+  const perimMat = new THREE.MeshStandardMaterial({
+    map: wallTexMain,
+    roughness: 0.62,
+    metalness: 0.18,
+  });
+  const buildingMat = new THREE.MeshStandardMaterial({
+    map: wallTexH4,
+    roughness: 0.55,
+    metalness: 0.22,
+  });
+  const limeChamberMat = new THREE.MeshStandardMaterial({
+    map: createLimeChamberTexture(),
+    roughness: 0.52,
+    metalness: 0.15,
+  });
+  const containerMats = [
+    new THREE.MeshStandardMaterial({ map: createContainerTexture('#556054', 'HAAVK-01'), roughness: 0.58, metalness: 0.35 }),
+    new THREE.MeshStandardMaterial({ map: createContainerTexture('#475569', 'HAAVK-H4'), roughness: 0.56, metalness: 0.38 }),
+    new THREE.MeshStandardMaterial({ map: createContainerTexture('#7c4a2d', 'CARGO-07'), roughness: 0.65, metalness: 0.25 }),
+    new THREE.MeshStandardMaterial({ map: createContainerTexture('#2d4a5c', 'AERO-04'), roughness: 0.58, metalness: 0.35 }),
+  ];
+
+  // Perimeter security walls
+  const perimH = 4.9;
   const borders: [number, number, number, number][] = [
-    [w3 / 2, -0.5, w3 + 2, 1],
-    [w3 / 2, d3 + 0.5, w3 + 2, 1],
-    [-0.5, d3 / 2, 1, d3 + 2],
-    [w3 + 0.5, d3 / 2, 1, d3 + 2],
+    [w3 / 2, -0.6, w3 + 2, 1.2],
+    [w3 / 2, d3 + 0.6, w3 + 2, 1.2],
+    [-0.6, d3 / 2, 1.2, d3 + 2],
+    [w3 + 0.6, d3 / 2, 1.2, d3 + 2],
   ];
   for (const [bx, bz, bw, bd] of borders) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(bw, perimH, bd), perimMat);
     m.position.set(bx, perimH / 2, bz);
+    m.castShadow = true;
+    m.receiveShadow = true;
     scene.add(m);
   }
 
-  // Build 3D walls & shipping containers from map.walls
-  const containerColors = ['#991b1b', '#1e40af', '#166534', '#92400e', '#334155'];
+  // Build 3D buildings & HAAVK olive steel containers from map.walls
   map.walls.forEach((w, idx) => {
     const bw = w.w * WORLD_SCALE;
     const bd = w.h * WORLD_SCALE;
     const cx = (w.x + w.w / 2) * WORLD_SCALE;
     const cz = (w.y + w.h / 2) * WORLD_SCALE;
 
-    // Low tactical cover containers vs tall building walls
     const isContainer = Math.min(w.w, w.h) >= 30 && Math.max(w.w, w.h) <= 210 && !w.label;
-    const bh = isContainer ? 2.4 : 4.6;
+    const isCoreWall = w.label === '核心区离心机室' || w.label === '行政楼';
+    const bh = isContainer ? 2.55 : 5.2;
 
     const mat = isContainer
-      ? new THREE.MeshStandardMaterial({
-          color: isSpace ? '#1e3a5f' : containerColors[idx % containerColors.length],
-          roughness: 0.65,
-          metalness: 0.35,
-        })
-      : perimMat;
+      ? containerMats[idx % containerMats.length]
+      : isCoreWall
+        ? limeChamberMat
+        : buildingMat;
 
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), mat);
     mesh.position.set(cx, bh / 2, cz);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     scene.add(mesh);
 
-    // Subtle roof/top trim strip for crisp 3D depth
+    // Crisp architectural coping / roof trim
     const cap = new THREE.Mesh(
-      new THREE.BoxGeometry(bw + 0.08, 0.18, bd + 0.08),
+      new THREE.BoxGeometry(bw + 0.14, 0.22, bd + 0.14),
       new THREE.MeshStandardMaterial({
-        color: isSpace ? '#38bdf8' : '#94a3b8',
-        emissive: isSpace ? '#0284c7' : '#000000',
-        emissiveIntensity: isSpace ? 0.35 : 0,
-        roughness: 0.5,
+        color: isContainer ? '#334155' : isCoreWall ? '#ea580c' : '#1d4ed8',
+        roughness: 0.45,
+        metalness: 0.3,
       })
     );
-    cap.position.set(cx, bh + 0.09, cz);
+    cap.position.set(cx, bh + 0.11, cz);
+    cap.castShadow = true;
     scene.add(cap);
+
+    // Safety-orange interior strip + glowing LED ceiling fixture on labeled structures
+    if (w.label) {
+      const strip = new THREE.Mesh(
+        new THREE.BoxGeometry(bw * 0.65, 0.14, 0.24),
+        new THREE.MeshBasicMaterial({ color: '#f8fafc' })
+      );
+      strip.position.set(cx, bh - 0.5, cz + bd / 2 + 0.12);
+      scene.add(strip);
+    }
   });
 
-  // Landmark tower / Dam backdrop silhouettes outside perimeter for authentic scale
-  const skylineMat = new THREE.MeshStandardMaterial({
-    color: isSpace ? '#172554' : '#334155',
-    roughness: 0.9,
-  });
-  for (let i = 0; i < 6; i++) {
-    const th = 14 + (i % 3) * 8;
-    const tw = 7 + (i % 2) * 5;
-    const tower = new THREE.Mesh(new THREE.BoxGeometry(tw, th, tw), skylineMat);
-    tower.position.set(14 + i * 18, th / 2, -12 - (i % 2) * 8);
-    scene.add(tower);
+  // Outer backdrop environment (Space City dunes & palm trees + Launch Tower; Zero Dam concrete buttresses)
+  if (isSpace) {
+    // Tall aerospace launch tower & hangar skyline
+    const towerMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.55, metalness: 0.28 });
+    const blueTrimMat = new THREE.MeshStandardMaterial({ color: '#1d4ed8', roughness: 0.45 });
+    for (let i = 0; i < 6; i++) {
+      const th = i === 3 ? 34 : 14 + (i % 3) * 9;
+      const tw = i === 3 ? 6 : 8 + (i % 2) * 5;
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(tw, th, tw), towerMat);
+      tower.position.set(16 + i * 19, th / 2, -16 - (i % 2) * 8);
+      scene.add(tower);
+
+      const band = new THREE.Mesh(new THREE.BoxGeometry(tw + 0.3, 1.4, tw + 0.3), blueTrimMat);
+      band.position.set(16 + i * 19, th - 3, -16 - (i % 2) * 8);
+      scene.add(band);
+    }
+
+    // Palm trees along compound outer road like reference video!
+    const trunkMat = new THREE.MeshStandardMaterial({ color: '#6b4f3a', roughness: 0.9 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: '#4d7c0f', roughness: 0.85 });
+    const palmCoords: [number, number][] = [
+      [10, d3 + 4], [26, d3 + 4], [48, d3 + 5], [72, d3 + 4], [94, d3 + 4],
+      [-5, 18], [-5, 42], [-5, 62], [w3 + 5, 24], [w3 + 5, 52],
+    ];
+    for (const [px, pz] of palmCoords) {
+      const palm = new THREE.Group();
+      palm.position.set(px, 0, pz);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 6.2, 7), trunkMat);
+      trunk.position.y = 3.1;
+      palm.add(trunk);
+      for (let f = 0; f < 5; f++) {
+        const frond = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.14, 0.55), leafMat);
+        frond.position.set(0, 6.1, 0);
+        frond.rotation.y = (f / 5) * Math.PI * 2;
+        frond.rotation.z = -0.35;
+        palm.add(frond);
+      }
+      scene.add(palm);
+    }
+  } else {
+    // Concrete Zero Dam wall & hillside silhouettes
+    const damMat = new THREE.MeshStandardMaterial({ color: '#787e7a', roughness: 0.88 });
+    for (let i = 0; i < 6; i++) {
+      const th = 16 + (i % 3) * 8;
+      const tw = 12 + (i % 2) * 5;
+      const block = new THREE.Mesh(new THREE.BoxGeometry(tw, th, tw * 0.7), damMat);
+      block.position.set(14 + i * 18, th / 2, -14 - (i % 2) * 6);
+      scene.add(block);
+    }
   }
 
   // Green Smoke Extraction Beacons visible across the entire 3D map!
@@ -205,35 +514,32 @@ export function buildMap3D(scene: THREE.Scene, map: MapDef): {
     const r3 = ex.r * WORLD_SCALE;
     grp.position.set(x3, 0, z3);
 
-    // Ground glowing tactical ring
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(r3 * 0.85, r3, 36),
+      new THREE.RingGeometry(r3 * 0.84, r3, 36),
       new THREE.MeshBasicMaterial({
         color: '#10b981',
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.78,
       })
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.06;
     grp.add(ring);
 
-    // Tall translucent green flare smoke pillar rising into the sky!
     const pillar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.9, 2.2, 22, 16, 1, true),
+      new THREE.CylinderGeometry(0.85, 2.2, 24, 16, 1, true),
       new THREE.MeshBasicMaterial({
         color: '#34d399',
         transparent: true,
-        opacity: 0.22,
+        opacity: 0.24,
         side: THREE.DoubleSide,
         depthWrite: false,
       })
     );
-    pillar.position.y = 11;
+    pillar.position.y = 12;
     grp.add(pillar);
 
-    // Flare canister on ground
     const flare = new THREE.Mesh(
       new THREE.CylinderGeometry(0.18, 0.18, 0.45, 10),
       new THREE.MeshBasicMaterial({ color: '#6ee7b7' })
@@ -248,50 +554,53 @@ export function buildMap3D(scene: THREE.Scene, map: MapDef): {
   return { extractMarkers };
 }
 
-/** Creates a detailed 3D Loot Container (Golden Safe, Military Weapon Case, Med Box, Supply Crate) */
+/** Creates a detailed 3D Loot Container (Golden Safe, Weapon Case, Med Box, Supply Crate, Death Box) */
 export function createLootBoxMesh(kind: LootBoxSpec['kind']): THREE.Group {
   const grp = new THREE.Group();
 
+  if (kind === 'deathbox') {
+    return createDeathBoxMesh();
+  }
+
   if (kind === 'safe') {
-    // Iconic Golden Electronic Safe (保险箱!)
     const body = new THREE.Mesh(
-      new THREE.BoxGeometry(1.15, 1.05, 0.95),
-      new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.7, roughness: 0.3 })
+      new THREE.BoxGeometry(1.18, 1.08, 0.96),
+      new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.72, roughness: 0.28 })
     );
-    body.position.y = 0.525;
+    body.position.y = 0.54;
+    body.castShadow = true;
     grp.add(body);
 
-    // Gold armored frame trim
     const frame = new THREE.Mesh(
-      new THREE.BoxGeometry(1.22, 1.1, 0.14),
+      new THREE.BoxGeometry(1.24, 1.12, 0.14),
       new THREE.MeshStandardMaterial({
         color: '#facc15',
         emissive: '#a16207',
-        emissiveIntensity: 0.5,
-        metalness: 0.8,
-        roughness: 0.25,
+        emissiveIntensity: 0.45,
+        metalness: 0.85,
+        roughness: 0.2,
       })
     );
-    frame.position.set(0, 0.55, 0.44);
+    frame.position.set(0, 0.56, 0.45);
     grp.add(frame);
 
-    // Glowing keypad LED
     const led = new THREE.Mesh(
       new THREE.BoxGeometry(0.28, 0.18, 0.08),
       new THREE.MeshBasicMaterial({ color: '#fef08a' })
     );
-    led.position.set(0.24, 0.68, 0.52);
+    led.position.set(0.24, 0.68, 0.53);
     grp.add(led);
   } else if (kind === 'weapon') {
     const body = new THREE.Mesh(
-      new THREE.BoxGeometry(1.5, 0.55, 0.78),
-      new THREE.MeshStandardMaterial({ color: '#1e3a34', metalness: 0.4, roughness: 0.55 })
+      new THREE.BoxGeometry(1.52, 0.56, 0.78),
+      new THREE.MeshStandardMaterial({ color: '#1e3a34', metalness: 0.42, roughness: 0.52 })
     );
-    body.position.y = 0.275;
+    body.position.y = 0.28;
+    body.castShadow = true;
     grp.add(body);
 
     const trim = new THREE.Mesh(
-      new THREE.BoxGeometry(1.54, 0.1, 0.82),
+      new THREE.BoxGeometry(1.56, 0.1, 0.82),
       new THREE.MeshBasicMaterial({ color: '#38bdf8' })
     );
     trim.position.y = 0.52;
@@ -302,6 +611,7 @@ export function createLootBoxMesh(kind: LootBoxSpec['kind']): THREE.Group {
       new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.4 })
     );
     body.position.y = 0.29;
+    body.castShadow = true;
     grp.add(body);
 
     const crossMat = new THREE.MeshBasicMaterial({ color: '#10b981' });
@@ -312,26 +622,26 @@ export function createLootBoxMesh(kind: LootBoxSpec['kind']): THREE.Group {
     grp.add(c1, c2);
   } else {
     const body = new THREE.Mesh(
-      new THREE.BoxGeometry(1.05, 0.72, 1.05),
-      new THREE.MeshStandardMaterial({ color: '#7c2d12', roughness: 0.75 })
+      new THREE.BoxGeometry(1.06, 0.74, 1.06),
+      new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.65, metalness: 0.25 })
     );
-    body.position.y = 0.36;
+    body.position.y = 0.37;
+    body.castShadow = true;
     grp.add(body);
 
     const band = new THREE.Mesh(
-      new THREE.BoxGeometry(1.09, 0.12, 1.09),
-      new THREE.MeshBasicMaterial({ color: '#fb923c' })
+      new THREE.BoxGeometry(1.1, 0.12, 1.1),
+      new THREE.MeshBasicMaterial({ color: '#f59e0b' })
     );
     band.position.y = 0.56;
     grp.add(band);
   }
 
-  // Subtle floating beacon diamond above unsearched container
   const beaconColor =
     kind === 'safe' ? '#facc15' : kind === 'weapon' ? '#38bdf8' : kind === 'med' ? '#4ade80' : '#fb923c';
   const beacon = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.18, 0),
-    new THREE.MeshBasicMaterial({ color: beaconColor, transparent: true, opacity: 0.9 })
+    new THREE.OctahedronGeometry(0.16, 0),
+    new THREE.MeshBasicMaterial({ color: beaconColor, transparent: true, opacity: 0.92 })
   );
   beacon.position.y = kind === 'safe' ? 1.55 : 1.15;
   beacon.name = 'beacon';
@@ -340,52 +650,99 @@ export function createLootBoxMesh(kind: LootBoxSpec['kind']): THREE.Group {
   return grp;
 }
 
-/** Creates an articulated 3D Tactical Enemy Soldier or Boss (赛伊德 / 德穆兰) */
-export function createSoldierMesh(isBoss: boolean, tough: boolean): {
+/** Enemy death loot crate (舔包盒子) dropped on kill */
+export function createDeathBoxMesh(): THREE.Group {
+  const grp = new THREE.Group();
+  const base = new THREE.Mesh(
+    new THREE.BoxGeometry(0.92, 0.42, 0.64),
+    new THREE.MeshStandardMaterial({ color: '#3f473e', roughness: 0.62, metalness: 0.35 })
+  );
+  base.position.y = 0.21;
+  base.castShadow = true;
+  grp.add(base);
+
+  const strap = new THREE.Mesh(
+    new THREE.BoxGeometry(0.96, 0.08, 0.68),
+    new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.4 })
+  );
+  strap.position.y = 0.34;
+  grp.add(strap);
+
+  const beacon = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.14, 0),
+    new THREE.MeshBasicMaterial({ color: '#fb923c', transparent: true, opacity: 0.92 })
+  );
+  beacon.position.y = 0.9;
+  beacon.name = 'beacon';
+  grp.add(beacon);
+
+  return grp;
+}
+
+/** Creates an articulated 3D Tactical Soldier (enemy, boss, or friendly squadmate!) */
+export function createSoldierMesh(
+  role: 'enemy' | 'boss' | 'ally',
+  tough: boolean
+): {
   root: THREE.Group;
   muzzle: THREE.Mesh;
   scanRing: THREE.Mesh;
+  legL: THREE.Mesh;
+  legR: THREE.Mesh;
   hitMats: THREE.MeshStandardMaterial[];
 } {
   const root = new THREE.Group();
+  const isBoss = role === 'boss';
+  const isAlly = role === 'ally';
   const s = isBoss ? 1.24 : 1.0;
   root.scale.set(s, s, s);
 
   const bodyMat = new THREE.MeshStandardMaterial({
-    color: isBoss ? '#7f1d1d' : tough ? '#334155' : '#475569',
-    roughness: 0.65,
-    metalness: 0.25,
+    color: isBoss ? '#7f1d1d' : isAlly ? '#1e4a52' : tough ? '#334155' : '#4f5a51',
+    roughness: 0.68,
+    metalness: 0.18,
   });
   const vestMat = new THREE.MeshStandardMaterial({
-    color: isBoss ? '#1c1917' : '#1e293b',
-    roughness: 0.55,
-    metalness: 0.4,
+    color: isBoss ? '#1c1917' : isAlly ? '#0f2d34' : '#262b30',
+    roughness: 0.58,
+    metalness: 0.35,
   });
   const helmMat = new THREE.MeshStandardMaterial({
-    color: isBoss ? '#b45309' : tough ? '#0f172a' : '#3f4f44',
+    color: isBoss ? '#b45309' : isAlly ? '#38bdf8' : tough ? '#1e293b' : '#4d5b49',
     roughness: 0.45,
-    metalness: 0.5,
+    metalness: 0.45,
   });
   const hitMats = [bodyMat, vestMat, helmMat];
 
-  // Legs
-  for (const lx of [-0.18, 0.18]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.82, 0.24), bodyMat);
-    leg.position.set(lx, 0.41, 0);
-    root.add(leg);
-  }
+  // Articulated legs for walking animation
+  const legGeo = new THREE.BoxGeometry(0.22, 0.82, 0.24);
+  const legL = new THREE.Mesh(legGeo, bodyMat);
+  legL.position.set(-0.18, 0.41, 0);
+  legL.castShadow = true;
+  const legR = new THREE.Mesh(legGeo, bodyMat);
+  legR.position.set(0.18, 0.41, 0);
+  legR.castShadow = true;
+  root.add(legL, legR);
 
-  // Torso + Armored Chest Rig
+  // Plate Carrier Torso + Tactical Pouches
   const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.68, 0.36), vestMat);
   torso.position.y = 1.14;
+  torso.castShadow = true;
   root.add(torso);
+
+  const pouch = new THREE.Mesh(
+    new THREE.BoxGeometry(0.42, 0.18, 0.1),
+    new THREE.MeshStandardMaterial({ color: isAlly ? '#0284c7' : '#334155', roughness: 0.7 })
+  );
+  pouch.position.set(0, 1.02, 0.2);
+  root.add(pouch);
 
   // Boss glowing gold shoulder pauldrons
   if (isBoss) {
     const padMat = new THREE.MeshStandardMaterial({
       color: '#facc15',
       emissive: '#a16207',
-      emissiveIntensity: 0.45,
+      emissiveIntensity: 0.4,
       metalness: 0.75,
     });
     for (const sx of [-0.4, 0.4]) {
@@ -395,37 +752,55 @@ export function createSoldierMesh(isBoss: boolean, tough: boolean): {
     }
   }
 
-  // Tactical Helmet (Headshot target at y ~ 1.66 * s!)
+  // Rounded FAST Tactical Helmet + NVG Mount (Headshot target at y ~ 1.66 * s!)
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.34, 0.36), helmMat);
   head.position.y = 1.66;
+  head.castShadow = true;
   root.add(head);
 
-  // Glowing Visor Goggles (facing +Z locally)
+  const nvg = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 0.08, 0.12),
+    new THREE.MeshStandardMaterial({ color: '#0f172a', metalness: 0.7, roughness: 0.3 })
+  );
+  nvg.position.set(0, 1.79, 0.18);
+  root.add(nvg);
+
+  // Tactical visor goggles
   const visor = new THREE.Mesh(
     new THREE.BoxGeometry(0.3, 0.1, 0.08),
-    new THREE.MeshBasicMaterial({ color: isBoss ? '#facc15' : '#ff2a55' })
+    new THREE.MeshBasicMaterial({ color: isBoss ? '#facc15' : isAlly ? '#4ade80' : '#ff2a55' })
   );
-  visor.position.set(0, 1.68, 0.17);
+  visor.position.set(0, 1.67, 0.18);
   root.add(visor);
+
+  // Ally overhead chevron diamond
+  if (isAlly) {
+    const tag = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.12, 0),
+      new THREE.MeshBasicMaterial({ color: '#4ade80' })
+    );
+    tag.position.set(0, 2.25, 0);
+    root.add(tag);
+  }
 
   // Rifle held forward (+Z)
   const gun = new THREE.Mesh(
-    new THREE.BoxGeometry(0.1, 0.14, 0.88),
-    new THREE.MeshStandardMaterial({ color: '#0f172a', metalness: 0.7, roughness: 0.3 })
+    new THREE.BoxGeometry(0.1, 0.14, 0.9),
+    new THREE.MeshStandardMaterial({ color: '#0f172a', metalness: 0.75, roughness: 0.3 })
   );
-  gun.position.set(0.28, 1.18, 0.46);
+  gun.position.set(0.28, 1.18, 0.48);
   root.add(gun);
 
   // Muzzle flash sphere
   const muzzle = new THREE.Mesh(
-    new THREE.SphereGeometry(0.18, 8, 8),
+    new THREE.SphereGeometry(0.16, 8, 8),
     new THREE.MeshBasicMaterial({ color: '#fef08a' })
   );
-  muzzle.position.set(0.28, 1.2, 0.96);
+  muzzle.position.set(0.28, 1.2, 0.98);
   muzzle.visible = false;
   root.add(muzzle);
 
-  // Luna wallhack scan highlight aura (only visible when Luna's Q Recon Pulse is active!)
+  // Luna wallhack scan highlight aura
   const scanRing = new THREE.Mesh(
     new THREE.BoxGeometry(0.82, 1.95, 0.65),
     new THREE.MeshBasicMaterial({
@@ -441,97 +816,185 @@ export function createSoldierMesh(isBoss: boolean, tough: boolean): {
   scanRing.visible = false;
   root.add(scanRing);
 
-  return { root, muzzle, scanRing, hitMats };
+  return { root, muzzle, scanRing, legL, legR, hitMats };
 }
 
-/** Creates a sleek 3D First-Person Weapon Viewmodel attached to the FPS camera */
+/** Creates detailed 3D First-Person Weapon Viewmodel WITH cyan-white fingerless tactical gloves! */
 export function createViewmodel(weaponId: WeaponId): {
   group: THREE.Group;
   muzzleFlash: THREE.Mesh;
+  laserBeam: THREE.Mesh;
 } {
   const group = new THREE.Group();
 
-  const accentMap: Record<WeaponId, string> = {
-    car15: '#38bdf8',
-    mp5: '#34d399',
-    akm: '#f59e0b',
-    m250: '#f43f5e',
-  };
-  const bodyColor = weaponId === 'akm' ? '#27272a' : weaponId === 'm250' ? '#1c1917' : '#1e293b';
-  const accent = accentMap[weaponId];
+  const isK437 = weaponId === 'k437';
+  const isAWM = weaponId === 'awm';
 
-  const metalMat = new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.75, roughness: 0.32 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: '#090d14', metalness: 0.85, roughness: 0.25 });
-  const woodOrAccentMat = new THREE.MeshStandardMaterial({
-    color: weaponId === 'akm' ? '#92400e' : '#334155',
-    roughness: 0.6,
-    metalness: weaponId === 'akm' ? 0.1 : 0.5,
-  });
+  const bodyColor = isK437
+    ? '#dbe8ea'
+    : isAWM
+      ? '#c7a454'
+      : weaponId === 'akm'
+        ? '#27272a'
+        : weaponId === 'm250'
+          ? '#1c1917'
+          : '#1e293b';
+  const accentColor = isK437
+    ? '#0d9488'
+    : isAWM
+      ? '#facc15'
+      : weaponId === 'mp5'
+        ? '#34d399'
+        : weaponId === 'akm'
+          ? '#f59e0b'
+          : weaponId === 'm250'
+            ? '#f43f5e'
+            : '#38bdf8';
+
+  const metalMat = new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.58, roughness: 0.34 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: '#11161c', metalness: 0.8, roughness: 0.28 });
+  const accentMat = new THREE.MeshStandardMaterial({ color: accentColor, metalness: 0.55, roughness: 0.32 });
+  const gloveWhiteMat = new THREE.MeshStandardMaterial({ color: '#cde8ec', roughness: 0.55, metalness: 0.1 });
+  const gloveBlackMat = new THREE.MeshStandardMaterial({ color: '#181e24', roughness: 0.65 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: '#e4b89a', roughness: 0.75 });
 
   // Receiver
-  const recLen = weaponId === 'mp5' ? 0.42 : weaponId === 'm250' ? 0.62 : 0.52;
-  const recW = weaponId === 'm250' ? 0.11 : 0.075;
-  const receiver = new THREE.Mesh(new THREE.BoxGeometry(recW, 0.095, recLen), metalMat);
+  const recLen = isAWM ? 0.64 : weaponId === 'mp5' ? 0.42 : weaponId === 'm250' ? 0.62 : 0.5;
+  const recW = weaponId === 'm250' ? 0.105 : isAWM ? 0.068 : 0.072;
+  const receiver = new THREE.Mesh(new THREE.BoxGeometry(recW, 0.09, recLen), metalMat);
   receiver.position.set(0, 0, -0.1);
   group.add(receiver);
 
-  // Handguard
-  const guard = new THREE.Mesh(new THREE.BoxGeometry(recW * 0.92, 0.082, 0.28), woodOrAccentMat);
-  guard.position.set(0, -0.004, -recLen * 0.5 - 0.12);
+  // Accent stripe along receiver (teal/obsidian K437 style!)
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(recW + 0.006, 0.022, recLen * 0.75), accentMat);
+  stripe.position.set(0, 0.02, -0.1);
+  group.add(stripe);
+
+  // Handguard (M-LOK rail or sniper forend)
+  const guardLen = isAWM ? 0.36 : 0.3;
+  const guard = new THREE.Mesh(
+    new THREE.BoxGeometry(recW * 0.88, isAWM ? 0.065 : 0.08, guardLen),
+    isK437 ? accentMat : weaponId === 'akm' ? new THREE.MeshStandardMaterial({ color: '#92400e', roughness: 0.6 }) : darkMat
+  );
+  guard.position.set(0, -0.004, -recLen * 0.5 - guardLen * 0.4);
   group.add(guard);
 
-  // Barrel & tactical suppressor/brake
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.34, 10), darkMat);
+  // Long heavy barrel + matte black suppressor
+  const barrelLen = isAWM ? 0.56 : 0.24;
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.017, barrelLen, 10), darkMat);
   barrel.rotation.x = Math.PI / 2;
-  barrel.position.set(0, 0.01, -recLen * 0.5 - 0.34);
+  barrel.position.set(0, 0.012, -recLen * 0.5 - guardLen - barrelLen * 0.22);
   group.add(barrel);
 
-  // Magazine (box drum for M250, curved for AKM/MP5)
+  const suppressor = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, isAWM ? 0.24 : 0.19, 12), darkMat);
+  suppressor.rotation.x = Math.PI / 2;
+  suppressor.position.set(0, 0.012, -recLen * 0.5 - guardLen - barrelLen * 0.5 - 0.08);
+  group.add(suppressor);
+
+  // Magazine
   const mag = new THREE.Mesh(
-    weaponId === 'm250' ? new THREE.BoxGeometry(0.16, 0.15, 0.16) : new THREE.BoxGeometry(0.048, 0.2, 0.08),
+    weaponId === 'm250'
+      ? new THREE.BoxGeometry(0.15, 0.14, 0.15)
+      : isAWM
+        ? new THREE.BoxGeometry(0.044, 0.11, 0.095)
+        : new THREE.BoxGeometry(0.044, 0.19, 0.075),
     darkMat
   );
-  mag.position.set(0, -0.12, -0.14);
-  if (weaponId !== 'm250') mag.rotation.x = 0.22;
+  mag.position.set(0, -0.11, -0.12);
+  if (weaponId !== 'm250' && !isAWM) mag.rotation.x = 0.22;
   group.add(mag);
 
-  // Holographic Optic Housing + Glowing Reticle Dot on Top Rail!
-  const opticBase = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.025, 0.11), darkMat);
-  opticBase.position.set(0, 0.058, -0.06);
-  group.add(opticBase);
+  // Top Optic: AWM 7.25x Cylindrical Sniper Scope vs K437 Raised Holographic 1x Sight
+  if (isAWM) {
+    const scopeMount = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.042, 0.18), darkMat);
+    scopeMount.position.set(0, 0.06, -0.06);
+    group.add(scopeMount);
 
-  const opticFrameL = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.055, 0.08), darkMat);
-  opticFrameL.position.set(-0.03, 0.092, -0.06);
-  const opticFrameR = opticFrameL.clone();
-  opticFrameR.position.x = 0.03;
-  const opticFrameT = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.008, 0.08), darkMat);
-  opticFrameT.position.set(0, 0.12, -0.06);
-  group.add(opticFrameL, opticFrameR, opticFrameT);
+    const scopeTube = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.36, 14), darkMat);
+    scopeTube.rotation.x = Math.PI / 2;
+    scopeTube.position.set(0, 0.098, -0.08);
+    group.add(scopeTube);
 
-  // Glowing Holographic Center Dot
-  const holoDot = new THREE.Mesh(
-    new THREE.SphereGeometry(0.0045, 8, 8),
-    new THREE.MeshBasicMaterial({ color: accent })
+    const scopeBell = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.03, 0.12, 14), darkMat);
+    scopeBell.rotation.x = Math.PI / 2;
+    scopeBell.position.set(0, 0.098, -0.26);
+    group.add(scopeBell);
+
+    // Subtle sniper scope gold trim ring
+    const trimRing = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.004, 8, 18), accentMat);
+    trimRing.position.set(0, 0.098, -0.31);
+    group.add(trimRing);
+  } else {
+    // Raised Holographic Sight Housing (reference video K437 style!)
+    const opticBase = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.028, 0.11), darkMat);
+    opticBase.position.set(0, 0.058, -0.05);
+    group.add(opticBase);
+
+    const frameL = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.058, 0.082), darkMat);
+    frameL.position.set(-0.028, 0.095, -0.05);
+    const frameR = frameL.clone();
+    frameR.position.x = 0.028;
+    const frameT = new THREE.Mesh(new THREE.BoxGeometry(0.063, 0.007, 0.082), darkMat);
+    frameT.position.set(0, 0.124, -0.05);
+    group.add(frameL, frameR, frameT);
+
+    // Glowing holographic reticle dot
+    const holoDot = new THREE.Mesh(
+      new THREE.SphereGeometry(0.0042, 8, 8),
+      new THREE.MeshBasicMaterial({ color: isK437 ? '#2dd4bf' : accentColor })
+    );
+    holoDot.position.set(0, 0.096, -0.05);
+    group.add(holoDot);
+  }
+
+  // Side-mounted PEQ-15 Tactical Laser Module + subtle glowing 3D laser beam!
+  const peq = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.028, 0.095), darkMat);
+  peq.position.set(recW * 0.5 + 0.012, 0.024, -0.34);
+  group.add(peq);
+
+  const laserBeam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.0022, 0.0022, 6.5, 6),
+    new THREE.MeshBasicMaterial({
+      color: isAWM ? '#f43f5e' : '#2dd4bf',
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+    })
   );
-  holoDot.position.set(0, 0.094, -0.06);
-  group.add(holoDot);
+  laserBeam.rotation.x = Math.PI / 2;
+  laserBeam.position.set(recW * 0.5 + 0.02, 0.024, -3.6);
+  laserBeam.visible = !isAWM; // visible laser on rifle
+  group.add(laserBeam);
 
-  // Side tactical rail LED accent
-  const railLed = new THREE.Mesh(
-    new THREE.BoxGeometry(0.012, 0.012, 0.12),
-    new THREE.MeshBasicMaterial({ color: accent })
-  );
-  railLed.position.set(recW * 0.52, 0.012, -0.26);
-  group.add(railLed);
+  // ---- Cyan-White & Matte-Black Fingerless Tactical Gloved Hands (prominent in FPS view!) ----
+  // Right hand (grip + trigger finger)
+  const rForearm = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.082, 0.28), gloveBlackMat);
+  rForearm.position.set(0.085, -0.115, 0.14);
+  rForearm.rotation.set(0.24, -0.28, 0);
+  const rGlove = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.078, 0.11), gloveWhiteMat);
+  rGlove.position.set(0.032, -0.068, 0.02);
+  const rFingers = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.032, 0.055), skinMat);
+  rFingers.position.set(0.015, -0.042, -0.03);
+  group.add(rForearm, rGlove, rFingers);
 
-  // Muzzle flash star at barrel tip
+  // Left support hand gripping M-LOK handguard
+  const lForearm = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.078, 0.3), gloveBlackMat);
+  lForearm.position.set(-0.15, -0.105, -0.12);
+  lForearm.rotation.set(0.18, 0.56, 0.12);
+  const lGlove = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.11), gloveWhiteMat);
+  lGlove.position.set(-0.052, -0.025, -0.28);
+  const lFingers = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.03, 0.052), skinMat);
+  lFingers.position.set(-0.018, 0.002, -0.29);
+  group.add(lForearm, lGlove, lFingers);
+
+  // Muzzle flash star at suppressor tip
   const muzzleFlash = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.09, 0),
+    new THREE.OctahedronGeometry(isAWM ? 0.12 : 0.08, 0),
     new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 0.92 })
   );
-  muzzleFlash.position.set(0, 0.01, -recLen * 0.5 - 0.54);
+  muzzleFlash.position.set(0, 0.012, -recLen * 0.5 - guardLen - barrelLen * 0.5 - 0.22);
   muzzleFlash.visible = false;
   group.add(muzzleFlash);
 
-  return { group, muzzleFlash };
+  return { group, muzzleFlash, laserBeam };
 }

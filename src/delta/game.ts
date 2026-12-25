@@ -10,7 +10,6 @@ import {
   LootItemDef,
   MapDef,
   OperatorDef,
-  RARITY_STYLE,
   rollLootItem,
   WeaponDef,
 } from './data';
@@ -25,6 +24,48 @@ import {
 } from './scene3d';
 
 export type DeltaState = 'lobby' | 'playing' | 'extracted' | 'kia';
+export type InventoryMode = 'none' | 'bag' | 'loot';
+
+export interface LootEntry {
+  uid: number;
+  item: LootItemDef;
+  revealed: boolean;
+  taken: boolean;
+}
+
+export interface BackpackEntry {
+  uid: number;
+  item: LootItemDef;
+  inSafebox: boolean;
+}
+
+export interface SquadMemberHud {
+  slot: number;
+  name: string;
+  icon: string;
+  hp: number;
+  maxHp: number;
+  alive: boolean;
+  dist: number;
+  screenX: number;
+  screenY: number;
+  visible: boolean;
+}
+
+export interface KillFeedEntry {
+  id: number;
+  killer: string;
+  victim: string;
+  headshot: boolean;
+  ttl: number;
+}
+
+export interface ActiveActionHud {
+  kind: 'medkit' | 'repair';
+  label: string;
+  remaining: number;
+  duration: number;
+}
 
 interface LiveLootBox extends LootBoxSpec {
   id: number;
@@ -32,15 +73,19 @@ interface LiveLootBox extends LootBoxSpec {
   z3: number;
   searched: boolean;
   guaranteedHigh?: boolean;
+  items: LootEntry[] | null;
   mesh: THREE.Group;
 }
 
 interface Soldier3D {
   id: number;
-  x: number; // 3D meters
-  z: number; // 3D meters
+  role: 'enemy' | 'boss' | 'ally';
+  slot?: number;
+  icon?: string;
+  x: number;
+  z: number;
   yaw: number;
-  radius: number; // 3D meters
+  radius: number;
   hp: number;
   maxHp: number;
   armor: number;
@@ -55,9 +100,12 @@ interface Soldier3D {
   patrolAngle: number;
   hitFlash: number;
   muzzleTimer: number;
+  walkPhase: number;
   root: THREE.Group;
   muzzle: THREE.Mesh;
   scanRing: THREE.Mesh;
+  legL: THREE.Mesh;
+  legR: THREE.Mesh;
   hitMats: THREE.MeshStandardMaterial[];
 }
 
@@ -95,37 +143,64 @@ interface SmokeCloud3D {
 export interface DeltaHudSnapshot {
   state: DeltaState;
   pointerLocked: boolean;
+  inventoryMode: InventoryMode;
+  fps: number;
+  headingDeg: number;
   money: number;
   mapName: string;
+  zoneName: string;
   operatorName: string;
   operatorIcon: string;
   skillName: string;
   skillCooldown: number;
   skillMaxCooldown: number;
   skillActiveText: string | null;
+  activeSlot: 0 | 1;
+  slots: [
+    { id: string; shortName: string; name: string; ammo: number; magSize: number; reserve: number; caliber: string; ammoTier: string; ammoTierColor: string; scopeZoom: string },
+    { id: string; shortName: string; name: string; ammo: number; magSize: number; reserve: number; caliber: string; ammoTier: string; ammoTierColor: string; scopeZoom: string },
+  ];
   weaponName: string;
   ammo: number;
   magSize: number;
+  reserveAmmo: number;
+  caliber: string;
+  ammoTier: string;
+  ammoTierColor: string;
+  scopeZoom: string;
   reloading: boolean;
   reloadProgress: number;
   isAds: boolean;
+  sniperScopeActive: boolean;
+  breathHolding: boolean;
+  leanAmount: number;
   hp: number;
   maxHp: number;
   armor: number;
   maxArmor: number;
+  helmet: number;
+  maxHelmet: number;
+  helmetName: string;
+  armorName: string;
   stamina: number;
   medkits: number;
   plates: number;
   grenades: number;
   kills: number;
-  backpack: LootItemDef[];
+  totalWeight: number;
+  backpack: BackpackEntry[];
   backpackValue: number;
+  safeboxCellsUsed: number;
+  safeboxCellsMax: number;
   safeboxItem: LootItemDef | null;
+  activeLootLabel: string;
+  activeLootItems: LootEntry[];
   extractRemaining: number | null;
   extractZoneName: string;
   interactPrompt: string | null;
-  searchProgress: number | null;
-  searchingLabel: string;
+  activeAction: ActiveActionHud | null;
+  squad: SquadMemberHud[];
+  killFeed: KillFeedEntry[];
   hitMarker: 'none' | 'normal' | 'headshot' | 'kill';
   redAlertItem: LootItemDef | null;
   toastMessage: { text: string; color: string } | null;
@@ -133,6 +208,8 @@ export interface DeltaHudSnapshot {
   muted: boolean;
   raidTimeLeft: number;
 }
+
+const SAFEBOX_MAX_CELLS = 6;
 
 export class DeltaGame3D {
   private canvas: HTMLCanvasElement;
@@ -149,58 +226,76 @@ export class DeltaGame3D {
   private state: DeltaState = 'lobby';
   private pointerLocked = false;
   private freeLookMode = false;
+  private inventoryMode: InventoryMode = 'none';
   private map: MapDef;
-  private weapon: WeaponDef;
   private operator: OperatorDef;
+
+  // Dual weapon slots: Slot 0 = Primary Rifle (K437 default), Slot 1 = AWM Sniper
+  private weaponSlots: [WeaponDef, WeaponDef];
+  private activeSlot: 0 | 1 = 0;
+  private slotAmmo: [number, number] = [45, 5];
+  private slotReserve: [number, number] = [135, 20];
+  private swapTimer = 0;
 
   private lastTs = 0;
   private time = 0;
   private raidTimeLeft = 480;
+  private fpsAccum = 0;
+  private fpsFrames = 0;
+  private fpsDisplay = 60;
 
   // Player 3D physics (meters)
   private px = 12;
-  private py = 0; // feet height
+  private py = 0;
   private pz = 64;
   private vy = 0;
-  private yaw = 0; // 0 looks toward -Z
+  private yaw = 0;
   private pitch = 0;
+  private leanAmount = 0; // -1 (Q left) .. +1 (E right)
   private hp = 100;
   private maxHp = 100;
-  private armor = 55;
-  private maxArmor = 55;
+  private armor = 65;
+  private maxArmor = 65;
+  private helmet = 32;
+  private maxHelmet = 32;
+  private armorName = '战术轻甲';
+  private helmetName = '侦察轻盔';
   private armorReduction = 0.45;
   private stamina = 100;
-  private ammo = 30;
   private fireCd = 0;
   private reloadTimer = 0;
   private medkits = 3;
   private plates = 2;
   private grenades = 3;
   private kills = 0;
-  private backpack: LootItemDef[] = [];
+  private backpack: BackpackEntry[] = [];
+  private activeAction: ActiveActionHud | null = null;
+  private killFeed: KillFeedEntry[] = [];
 
   // Operator skills & tactical states
   private skillCd = 0;
-  private exoTimer = 0; // D-Wolf speed boost
-  private slideTimer = 0; // D-Wolf tactical slide
+  private exoTimer = 0;
+  private slideTimer = 0;
   private slideDirX = 0;
   private slideDirZ = 0;
-  private healOverTime = 0; // Stinger hormone heal
-  private reconTimer = 0; // Luna wallhack recon pulse!
+  private healOverTime = 0;
+  private reconTimer = 0;
 
   // Viewmodel animation
   private viewmodelGroup: THREE.Group | null = null;
   private viewmodelMuzzle: THREE.Mesh | null = null;
+  private viewmodelLaser: THREE.Mesh | null = null;
   private muzzleLight: THREE.PointLight;
   private recoilKick = 0;
   private muzzleTimer = 0;
   private isAds = false;
   private adsBlend = 0;
+  private sniperScopeActive = false;
   private walkBobPhase = 0;
 
-  // Juice / feedback
-  private searchingBox: LiveLootBox | null = null;
-  private searchProgress = 0;
+  // Container looting & feedback
+  private activeLootBox: LiveLootBox | null = null;
+  private lootRevealTimer = 0;
   private extractTimer = 0;
   private lastExtractWhole = 6;
   private activeExtractName = '';
@@ -216,6 +311,7 @@ export class DeltaGame3D {
   private extractMarkers: THREE.Group[] = [];
   private boxes: LiveLootBox[] = [];
   private enemies: Soldier3D[] = [];
+  private allies: Soldier3D[] = [];
   private tracers: Tracer3D[] = [];
   private nades: Grenade3D[] = [];
   private blasts: Blast3D[] = [];
@@ -239,13 +335,22 @@ export class DeltaGame3D {
 
     const save = this.store.get();
     this.map = getMapDef(save.selectedMap);
-    this.weapon = getWeaponDef(save.equippedWeapon);
     this.operator = getOperatorDef(save.selectedOperator);
+    this.weaponSlots = [getWeaponDef(save.equippedWeapon), getWeaponDef('awm')];
 
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1.5));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.1;
+
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(75, 16 / 9, 0.08, 180);
+    this.camera = new THREE.PerspectiveCamera(75, 16 / 9, 0.08, 220);
     this.camera.rotation.order = 'YXZ';
     this.scene.add(this.camera);
 
@@ -263,6 +368,26 @@ export class DeltaGame3D {
     requestAnimationFrame(this.loop);
   }
 
+  private get weapon(): WeaponDef {
+    return this.weaponSlots[this.activeSlot];
+  }
+
+  private get ammo(): number {
+    return this.slotAmmo[this.activeSlot];
+  }
+
+  private set ammo(v: number) {
+    this.slotAmmo[this.activeSlot] = v;
+  }
+
+  private get reserveAmmo(): number {
+    return this.slotReserve[this.activeSlot];
+  }
+
+  private set reserveAmmo(v: number) {
+    this.slotReserve[this.activeSlot] = v;
+  }
+
   public resize(): void {
     const rect = this.canvas.parentElement!.getBoundingClientRect();
     const w = Math.max(320, Math.round(rect.width));
@@ -273,11 +398,11 @@ export class DeltaGame3D {
   }
 
   private isActiveControl(): boolean {
-    return this.pointerLocked || this.freeLookMode;
+    return (this.pointerLocked || this.freeLookMode) && this.inventoryMode === 'none';
   }
 
   private enableFreeLookFallback(): void {
-    if (this.state !== 'playing' || this.pointerLocked) return;
+    if (this.state !== 'playing' || this.pointerLocked || this.inventoryMode !== 'none') return;
     this.freeLookMode = true;
     this.showToast('🎯 已启用自由视角模式（移动鼠标瞄准 · 左键开火 · ESC暂停）', '#34d399');
     this.emitHud();
@@ -285,6 +410,8 @@ export class DeltaGame3D {
 
   public requestLock(): void {
     if (this.state !== 'playing') return;
+    this.inventoryMode = 'none';
+    this.activeLootBox = null;
     this.audio.unlock();
     try {
       const maybePromise = this.canvas.requestPointerLock() as unknown as Promise<void> | undefined;
@@ -296,39 +423,77 @@ export class DeltaGame3D {
     } catch {
       this.enableFreeLookFallback();
     }
+    this.emitHud();
+  }
+
+  private releaseLockForUi(): void {
+    this.mouseDown = false;
+    this.isAds = false;
+    this.sniperScopeActive = false;
+    if (document.pointerLockElement === this.canvas) {
+      document.exitPointerLock();
+    }
   }
 
   private rebuildWorldPreview(): void {
     this.clearSceneWorld();
     const built = buildMap3D(this.scene, this.map);
     this.extractMarkers = built.extractMarkers;
-    // Nice lobby flyover camera angle over Zero Dam / Space City
     const cx = (this.map.width * WORLD_SCALE) / 2;
     const cz = (this.map.height * WORLD_SCALE) / 2;
-    this.camera.position.set(cx - 18, 22, cz + 26);
+    this.camera.position.set(cx - 22, 20, cz + 28);
     this.camera.lookAt(cx, 2, cz);
   }
 
   private clearSceneWorld(): void {
-    // Keep only camera inside scene
     for (let i = this.scene.children.length - 1; i >= 0; i--) {
       const obj = this.scene.children[i];
-      if (obj !== this.camera) {
-        this.scene.remove(obj);
-      }
+      if (obj !== this.camera) this.scene.remove(obj);
     }
     if (this.viewmodelGroup) {
       this.camera.remove(this.viewmodelGroup);
       this.viewmodelGroup = null;
       this.viewmodelMuzzle = null;
+      this.viewmodelLaser = null;
     }
     this.boxes = [];
     this.enemies = [];
+    this.allies = [];
     this.tracers = [];
     this.nades = [];
     this.blasts = [];
     this.smokes = [];
     this.extractMarkers = [];
+  }
+
+  private attachCurrentViewmodel(): void {
+    if (this.viewmodelGroup) {
+      this.camera.remove(this.viewmodelGroup);
+      this.viewmodelGroup = null;
+      this.viewmodelMuzzle = null;
+      this.viewmodelLaser = null;
+    }
+    const vm = createViewmodel(this.weapon.id);
+    this.viewmodelGroup = vm.group;
+    this.viewmodelMuzzle = vm.muzzleFlash;
+    this.viewmodelLaser = vm.laserBeam;
+    this.viewmodelGroup.position.set(0.22, -0.21, -0.44);
+    this.camera.add(this.viewmodelGroup);
+  }
+
+  public switchWeaponSlot(slot: 0 | 1): void {
+    if (this.state !== 'playing' || this.activeSlot === slot) return;
+    this.activeSlot = slot;
+    this.reloadTimer = 0;
+    this.activeAction = null;
+    this.isAds = false;
+    this.adsBlend = 0;
+    this.sniperScopeActive = false;
+    this.swapTimer = 0.24;
+    this.attachCurrentViewmodel();
+    this.audio.playReload();
+    this.showToast(`🔄 切换武器：[${slot + 1}] ${this.weapon.name}`, this.weapon.color);
+    this.emitHud();
   }
 
   private bindInput(): void {
@@ -339,30 +504,54 @@ export class DeltaGame3D {
       } else {
         this.mouseDown = false;
         this.isAds = false;
+        this.sniperScopeActive = false;
       }
       this.emitHud();
     });
 
     document.addEventListener('pointerlockerror', () => {
-      this.enableFreeLookFallback();
+      if (this.inventoryMode === 'none') this.enableFreeLookFallback();
     });
 
     window.addEventListener('mousemove', (e) => {
       if (this.state !== 'playing' || !this.isActiveControl()) return;
-      const sens = this.isAds ? 0.0014 : 0.0023;
+      const sens = this.sniperScopeActive ? 0.00075 : this.isAds ? 0.0014 : 0.0023;
       this.yaw -= e.movementX * sens;
       this.pitch = Math.max(-1.22, Math.min(1.22, this.pitch - e.movementY * sens));
+    });
+
+    window.addEventListener('wheel', (e) => {
+      if (this.state !== 'playing' || !this.isActiveControl()) return;
+      if (Math.abs(e.deltaY) > 4) {
+        this.switchWeaponSlot(this.activeSlot === 0 ? 1 : 0);
+      }
     });
 
     window.addEventListener('keydown', (e) => {
       this.keys.add(e.code);
       if (this.state !== 'playing') return;
 
-      if (e.code === 'Escape' && this.freeLookMode) {
-        this.freeLookMode = false;
-        this.mouseDown = false;
-        this.isAds = false;
-        this.emitHud();
+      if (e.code === 'Tab') {
+        e.preventDefault();
+        if (this.inventoryMode !== 'none') {
+          this.closeInventory();
+        } else {
+          this.openBagInventory();
+        }
+        return;
+      }
+
+      if (e.code === 'Escape') {
+        if (this.inventoryMode !== 'none') {
+          this.closeInventory();
+          return;
+        }
+        if (this.freeLookMode) {
+          this.freeLookMode = false;
+          this.mouseDown = false;
+          this.isAds = false;
+          this.emitHud();
+        }
         return;
       }
 
@@ -374,16 +563,16 @@ export class DeltaGame3D {
 
       if (!this.isActiveControl()) return;
 
-      if (e.code === 'KeyR') this.startReload();
-      else if (e.code === 'KeyF' || e.code === 'KeyE') this.tryStartSearch();
-      else if (e.code === 'KeyQ') this.triggerOperatorSkill();
+      if (e.code === 'Digit1') this.switchWeaponSlot(0);
+      else if (e.code === 'Digit2') this.switchWeaponSlot(1);
+      else if (e.code === 'KeyR') this.startReload();
+      else if (e.code === 'KeyF') this.tryOpenLootBox();
+      else if (e.code === 'KeyX') this.triggerOperatorSkill();
       else if (e.code === 'KeyG' || e.code === 'Digit3') this.throwGrenade();
-      else if (e.code === 'KeyH' || e.code === 'Digit4') this.useMedkit();
-      else if (e.code === 'KeyV' || e.code === 'Digit5') this.useArmorPlate();
+      else if (e.code === 'KeyH' || e.code === 'Digit4') this.startMedkit();
+      else if (e.code === 'KeyV' || e.code === 'Digit5') this.startRepairArmor();
       else if (e.code === 'KeyC') this.trySlide();
-      else if (e.code === 'Space' && this.py <= 0.02) {
-        this.vy = 6.2;
-      }
+      else if (e.code === 'Space' && this.py <= 0.02) this.vy = 6.2;
     });
 
     window.addEventListener('keyup', (e) => {
@@ -391,19 +580,32 @@ export class DeltaGame3D {
     });
 
     this.canvas.addEventListener('mousedown', (e) => {
-      if (this.state !== 'playing') return;
+      if (this.state !== 'playing' || this.inventoryMode !== 'none') return;
       this.audio.unlock();
       if (!this.isActiveControl()) {
         this.requestLock();
         return;
       }
-      if (e.button === 0) this.mouseDown = true;
-      else if (e.button === 2) this.isAds = true;
+      if (e.button === 0) {
+        if (!this.activeAction) this.mouseDown = true;
+      } else if (e.button === 2) {
+        if (this.activeAction) {
+          this.activeAction = null;
+          this.showToast('已取消当前操作', '#94a3b8');
+          this.emitHud();
+          return;
+        }
+        this.isAds = true;
+        if (this.weapon.isSniper) this.audio.playScopeToggle(true);
+      }
     });
 
     window.addEventListener('mouseup', (e) => {
       if (e.button === 0) this.mouseDown = false;
-      else if (e.button === 2) this.isAds = false;
+      else if (e.button === 2) {
+        if (this.isAds && this.weapon.isSniper) this.audio.playScopeToggle(false);
+        this.isAds = false;
+      }
     });
 
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -413,58 +615,76 @@ export class DeltaGame3D {
     this.audio.unlock();
     const save = this.store.get();
     this.map = getMapDef(save.selectedMap);
-    this.weapon = getWeaponDef(save.equippedWeapon);
     this.operator = getOperatorDef(save.selectedOperator);
+    const primary = getWeaponDef(save.equippedWeapon === 'awm' ? 'k437' : save.equippedWeapon);
+    this.weaponSlots = [primary, getWeaponDef('awm')];
+    this.activeSlot = 0;
+    this.slotAmmo = [this.weaponSlots[0].magSize, this.weaponSlots[1].magSize];
+    this.slotReserve = [this.weaponSlots[0].reserveAmmo, this.weaponSlots[1].reserveAmmo];
     const armorDef = getArmorDef(save.equippedArmor);
 
     this.clearSceneWorld();
     const built = buildMap3D(this.scene, this.map);
     this.extractMarkers = built.extractMarkers;
-
-    // Attach 3D First-Person Weapon Viewmodel to Camera!
-    const vm = createViewmodel(this.weapon.id);
-    this.viewmodelGroup = vm.group;
-    this.viewmodelMuzzle = vm.muzzleFlash;
-    this.viewmodelGroup.position.set(0.24, -0.22, -0.46);
-    this.camera.add(this.viewmodelGroup);
+    this.attachCurrentViewmodel();
 
     this.state = 'playing';
+    this.inventoryMode = 'none';
+    this.activeLootBox = null;
     this.freeLookMode = false;
     this.raidTimeLeft = 480;
     this.px = to3DX(this.map.playerSpawn.x);
     this.py = 0;
     this.pz = to3DZ(this.map.playerSpawn.y);
     this.vy = 0;
-    this.yaw = -Math.PI * 0.22; // face toward center Admin Building!
+    this.yaw = -Math.PI * 0.24;
     this.pitch = 0;
+    this.leanAmount = 0;
 
     this.hp = 100;
     this.maxHp = 100;
     this.armor = armorDef.maxArmor;
     this.maxArmor = armorDef.maxArmor;
+    this.helmet = armorDef.maxHelmet;
+    this.maxHelmet = armorDef.maxHelmet;
+    this.armorName = armorDef.name.split(' + ')[0] || armorDef.name;
+    this.helmetName = armorDef.helmetName;
     this.armorReduction = armorDef.damageReduction;
     this.stamina = 100;
-    this.ammo = this.weapon.magSize;
     this.fireCd = 0;
     this.reloadTimer = 0;
+    this.swapTimer = 0;
     this.recoilKick = 0;
     this.muzzleTimer = 0;
     this.isAds = false;
     this.adsBlend = 0;
+    this.sniperScopeActive = false;
     this.medkits = 3;
     this.plates = 2;
     this.grenades = 3;
     this.kills = 0;
-    this.backpack = [];
+    this.activeAction = null;
+    this.killFeed = [];
+
+    // Pre-seed starter tactical meds inside backpack/safebox so Tab screen looks authentic immediately!
+    this.backpack = [
+      {
+        uid: this.nextId++,
+        item: { id: 'ap338', name: '.338 AP弹药箱', icon: '📦', rarity: 'purple', value: 52000, gridW: 1, gridH: 1, weight: 0.9 },
+        inSafebox: true,
+      },
+      {
+        uid: this.nextId++,
+        item: { id: 'm2boost', name: 'M2肌肉强化剂', icon: '💉', rarity: 'blue', value: 18500, gridW: 1, gridH: 1, weight: 0.2 },
+        inSafebox: true,
+      },
+    ];
 
     this.skillCd = 0;
     this.exoTimer = 0;
     this.slideTimer = 0;
     this.healOverTime = 0;
     this.reconTimer = 0;
-
-    this.searchingBox = null;
-    this.searchProgress = 0;
     this.extractTimer = 0;
     this.lastExtractWhole = 6;
     this.activeExtractName = '';
@@ -479,8 +699,12 @@ export class DeltaGame3D {
       this.spawnLootBox3D(spec, false);
     }
 
-    // Spawn 3D Boss (赛伊德 / 德穆兰)
-    this.spawnSoldier3D(
+    // Spawn 2 Friendly AI Squadmates ([2] 威龙, [3] 蜂医)
+    this.spawnAllySquadmate(2, '威龙', '⚡', this.px + 2.8, this.pz - 1.5);
+    this.spawnAllySquadmate(3, '蜂医', '💉', this.px - 2.6, this.pz - 2.2);
+
+    // Spawn 3D Boss
+    this.spawnEnemy3D(
       to3DX(this.map.bossPos.x),
       to3DZ(this.map.bossPos.y),
       true,
@@ -493,16 +717,16 @@ export class DeltaGame3D {
     // Spawn 3D Patrol Soldiers
     let placed = 0;
     let attempts = 0;
-    while (placed < this.map.enemyCount && attempts < 240) {
+    while (placed < this.map.enemyCount && attempts < 260) {
       attempts++;
       const ex2d = 140 + Math.random() * (this.map.width - 280);
       const ey2d = 140 + Math.random() * (this.map.height - 280);
       const ex = to3DX(ex2d);
       const ez = to3DZ(ey2d);
-      if (Math.hypot(ex - this.px, ez - this.pz) < 24) continue;
+      if (Math.hypot(ex - this.px, ez - this.pz) < 22) continue;
       if (this.collidesWall3D(ex, ez, 1.1)) continue;
       const tough = this.map.id === 'space' || placed % 3 === 0;
-      this.spawnSoldier3D(
+      this.spawnEnemy3D(
         ex,
         ez,
         false,
@@ -516,9 +740,46 @@ export class DeltaGame3D {
 
     this.camera.position.set(this.px, this.getEyeHeight(), this.pz);
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
-    this.showToast(`🎯 已部署【${this.map.name}】· 干员：${this.operator.name}`, '#34d399');
+    this.showToast(`🎯 已部署【${this.map.name}】· [1]${primary.shortName} [2]AWM · 按 Tab 查背包`, '#34d399');
     this.emitHud();
     this.requestLock();
+  }
+
+  private spawnAllySquadmate(slot: number, name: string, icon: string, x: number, z: number): void {
+    const built = createSoldierMesh('ally', false);
+    built.root.position.set(x, 0, z);
+    this.scene.add(built.root);
+    this.allies.push({
+      id: this.nextId++,
+      role: 'ally',
+      slot,
+      icon,
+      x,
+      z,
+      yaw: 0,
+      radius: 0.58,
+      hp: 100,
+      maxHp: 100,
+      armor: 60,
+      maxArmor: 60,
+      isBoss: false,
+      name,
+      alerted: false,
+      fireCd: 0.6,
+      burstLeft: 0,
+      patrolOriginX: x,
+      patrolOriginZ: z,
+      patrolAngle: 0,
+      hitFlash: 0,
+      muzzleTimer: 0,
+      walkPhase: 0,
+      root: built.root,
+      muzzle: built.muzzle,
+      scanRing: built.scanRing,
+      legL: built.legL,
+      legR: built.legR,
+      hitMats: built.hitMats,
+    });
   }
 
   private spawnLootBox3D(spec: LootBoxSpec, guaranteedHigh: boolean): void {
@@ -534,11 +795,12 @@ export class DeltaGame3D {
       z3,
       searched: false,
       guaranteedHigh,
+      items: null,
       mesh,
     });
   }
 
-  private spawnSoldier3D(
+  private spawnEnemy3D(
     x: number,
     z: number,
     isBoss: boolean,
@@ -547,11 +809,12 @@ export class DeltaGame3D {
     hp: number,
     armor: number
   ): void {
-    const built = createSoldierMesh(isBoss, tough);
+    const built = createSoldierMesh(isBoss ? 'boss' : 'enemy', tough);
     built.root.position.set(x, 0, z);
     this.scene.add(built.root);
     this.enemies.push({
       id: this.nextId++,
+      role: isBoss ? 'boss' : 'enemy',
       x,
       z,
       yaw: Math.random() * Math.PI * 2,
@@ -570,34 +833,151 @@ export class DeltaGame3D {
       patrolAngle: Math.random() * Math.PI * 2,
       hitFlash: 0,
       muzzleTimer: 0,
+      walkPhase: Math.random() * Math.PI * 2,
       root: built.root,
       muzzle: built.muzzle,
       scanRing: built.scanRing,
+      legL: built.legL,
+      legR: built.legR,
       hitMats: built.hitMats,
     });
   }
 
   public returnToLobby(): void {
-    if (document.pointerLockElement === this.canvas) {
-      document.exitPointerLock();
-    }
+    this.releaseLockForUi();
     this.state = 'lobby';
+    this.inventoryMode = 'none';
+    this.activeLootBox = null;
     this.freeLookMode = false;
-    this.mouseDown = false;
-    this.isAds = false;
     const save = this.store.get();
     this.map = getMapDef(save.selectedMap);
     this.rebuildWorldPreview();
     this.emitHud();
   }
 
+  // ---- Inventory / Safebox / Split Container Looting ----
+  public openBagInventory(): void {
+    if (this.state !== 'playing') return;
+    this.inventoryMode = 'bag';
+    this.activeLootBox = null;
+    this.releaseLockForUi();
+    this.emitHud();
+  }
+
+  public tryOpenLootBox(): void {
+    const box = this.findNearestBox();
+    if (!box) return;
+    if (!box.items) {
+      const count = box.kind === 'safe' ? 4 : box.kind === 'deathbox' ? (box.guaranteedHigh ? 4 : 3) : 2;
+      box.items = [];
+      for (let i = 0; i < count; i++) {
+        box.items.push({
+          uid: this.nextId++,
+          item: rollLootItem(box.kind, this.map.lootTierBonus, Boolean(box.guaranteedHigh)),
+          revealed: false,
+          taken: false,
+        });
+      }
+      this.lootRevealTimer = 0.28;
+    }
+    this.activeLootBox = box;
+    this.inventoryMode = 'loot';
+    this.releaseLockForUi();
+    this.audio.playSearchTick();
+    this.emitHud();
+  }
+
+  public closeInventory(): void {
+    if (this.inventoryMode === 'none') return;
+    this.inventoryMode = 'none';
+    this.activeLootBox = null;
+    this.requestLock();
+  }
+
+  public getSafeboxCellsUsed(): number {
+    return this.backpack
+      .filter((b) => b.inSafebox)
+      .reduce((sum, b) => sum + b.item.gridW * b.item.gridH, 0);
+  }
+
+  public takeLootItem(index: number, toSafebox = false): void {
+    if (!this.activeLootBox || !this.activeLootBox.items) return;
+    const entry = this.activeLootBox.items[index];
+    if (!entry || !entry.revealed || entry.taken) return;
+
+    const cellsNeeded = entry.item.gridW * entry.item.gridH;
+    const putSafe = toSafebox && this.getSafeboxCellsUsed() + cellsNeeded <= SAFEBOX_MAX_CELLS;
+
+    entry.taken = true;
+    this.backpack.push({ uid: entry.uid, item: entry.item, inSafebox: putSafe });
+    this.audio.playLootReveal(entry.item.rarity);
+
+    if (entry.item.rarity === 'red') {
+      this.redFlashTimer = 3.2;
+      this.redAlertItem = entry.item;
+    }
+    this.showToast(`已拾取 ${entry.item.icon} ${entry.item.name} (¥${entry.item.value.toLocaleString()})`, '#facc15');
+    this.checkLootBoxEmpty(this.activeLootBox);
+    this.emitHud();
+  }
+
+  public takeAllLoot(): void {
+    if (!this.activeLootBox || !this.activeLootBox.items) return;
+    let count = 0;
+    this.activeLootBox.items.forEach((entry, idx) => {
+      if (entry.revealed && !entry.taken) {
+        this.takeLootItem(idx, entry.item.rarity === 'red' || entry.item.rarity === 'gold');
+        count++;
+      }
+    });
+    if (count > 0) this.showToast(`⚡ 一键拾取 ${count} 件物资！`, '#34d399');
+  }
+
+  public toggleSafeboxItem(backpackIndex: number): void {
+    const entry = this.backpack[backpackIndex];
+    if (!entry) return;
+    if (entry.inSafebox) {
+      entry.inSafebox = false;
+      this.audio.playSearchTick();
+    } else {
+      const cellsNeeded = entry.item.gridW * entry.item.gridH;
+      if (this.getSafeboxCellsUsed() + cellsNeeded <= SAFEBOX_MAX_CELLS) {
+        entry.inSafebox = true;
+        this.audio.playReload();
+        this.showToast(`🔒 已将【${entry.item.name}】存入安全箱`, '#38bdf8');
+      } else {
+        this.showToast('安全箱容量不足 (最大 6 格)', '#f87171');
+      }
+    }
+    this.emitHud();
+  }
+
+  private checkLootBoxEmpty(box: LiveLootBox): void {
+    if (!box.items) return;
+    if (box.items.every((i) => i.taken)) {
+      box.searched = true;
+      const beacon = box.mesh.getObjectByName('beacon');
+      if (beacon) beacon.visible = false;
+    }
+  }
+
   public getSafeboxItem(): LootItemDef | null {
+    const safeEntries = this.backpack.filter((b) => b.inSafebox);
+    if (safeEntries.length > 0) {
+      return safeEntries.reduce((best, cur) => (cur.item.value > best.item.value ? cur : best)).item;
+    }
     if (this.backpack.length === 0) return null;
-    return this.backpack.reduce((best, cur) => (cur.value > best.value ? cur : best), this.backpack[0]);
+    return this.backpack.reduce((best, cur) => (cur.item.value > best.item.value ? cur : best)).item;
   }
 
   public getBackpackValue(): number {
-    return this.backpack.reduce((sum, item) => sum + item.value, 0);
+    return this.backpack.reduce((sum, e) => sum + e.item.value, 0);
+  }
+
+  public getTotalWeight(): number {
+    const gearW = this.weaponSlots[0].weight + this.weaponSlots[1].weight + 9.2;
+    const lootW = this.backpack.reduce((s, b) => s + b.item.weight, 0);
+    return Math.round((gearW + lootW) * 10) / 10;
   }
 
   private showToast(text: string, color: string): void {
@@ -605,38 +985,40 @@ export class DeltaGame3D {
     this.toastTimer = 2.6;
   }
 
-  public useMedkit(): void {
-    if (this.state !== 'playing' || this.medkits <= 0 || this.hp >= this.maxHp) return;
-    this.medkits -= 1;
-    this.hp = Math.min(this.maxHp, this.hp + 60);
-    this.audio.playSkill('heal');
-    this.showToast('💉 医疗包生效 +60 HP', '#4ade80');
+  public startMedkit(): void {
+    if (this.state !== 'playing' || this.activeAction || this.medkits <= 0 || this.hp >= this.maxHp) return;
+    this.isAds = false;
+    this.activeAction = { kind: 'medkit', label: '战地医疗箱', remaining: 1.8, duration: 1.8 };
+    this.audio.playSearchTick();
     this.emitHud();
   }
 
-  public useArmorPlate(): void {
-    if (this.state !== 'playing' || this.plates <= 0 || this.armor >= this.maxArmor) return;
-    this.plates -= 1;
-    this.armor = Math.min(this.maxArmor, this.armor + 70);
-    this.audio.playReload();
-    this.showToast('🛡️ 陶瓷插板修甲 +70', '#38bdf8');
+  public startRepairArmor(): void {
+    if (
+      this.state !== 'playing' ||
+      this.activeAction ||
+      this.plates <= 0 ||
+      (this.armor >= this.maxArmor && this.helmet >= this.maxHelmet)
+    )
+      return;
+    this.isAds = false;
+    this.activeAction = { kind: 'repair', label: '高级护甲维修组合', remaining: 2.0, duration: 2.0 };
+    this.audio.playSearchTick();
     this.emitHud();
   }
 
   public startReload(): void {
-    if (this.reloadTimer > 0 || this.ammo >= this.weapon.magSize) return;
+    if (this.reloadTimer > 0 || this.ammo >= this.weapon.magSize || this.reserveAmmo <= 0) return;
     this.reloadTimer = this.weapon.reloadTime;
     this.audio.playReload();
-    this.showToast('🔄 战术换弹中...', '#94a3b8');
+    this.showToast(`🔄 ${this.weapon.shortName} 战术换弹中...`, '#94a3b8');
   }
 
   private trySlide(): void {
     if (this.operator.id !== 'dwolf' || this.slideTimer > 0 || this.py > 0.05) return;
-    const fwdX = -Math.sin(this.yaw);
-    const fwdZ = -Math.cos(this.yaw);
     this.slideTimer = 0.55;
-    this.slideDirX = fwdX;
-    this.slideDirZ = fwdZ;
+    this.slideDirX = -Math.sin(this.yaw);
+    this.slideDirZ = -Math.cos(this.yaw);
     this.audio.playSkill('boost');
     this.showToast('🐺 红狼战术滑铲！', '#f87171');
   }
@@ -644,17 +1026,14 @@ export class DeltaGame3D {
   public triggerOperatorSkill(): void {
     if (this.state !== 'playing' || this.skillCd > 0) return;
     this.skillCd = this.operator.skillCooldown;
-
     const dir = new THREE.Vector3(0, 0, -1).applyEuler(this.camera.rotation).normalize();
 
     if (this.operator.id === 'dwolf') {
-      // D-Wolf: Exoskeleton overdrive + High-Explosive Hand Cannon!
       this.exoTimer = 6.5;
       this.audio.playSkill('boost');
       this.spawnProjectileGrenade(dir, 26, true);
       this.showToast('🐺 动力外骨骼已启动 + 三联手炮发射！', '#f87171');
     } else if (this.operator.id === 'vyron') {
-      // Vyron: Kinetic Jetpack Dash + Leap!
       this.audio.playSkill('boost');
       this.vy = 8.4;
       const nx = this.px + dir.x * 4.5;
@@ -666,7 +1045,6 @@ export class DeltaGame3D {
       this.exoTimer = 2.5;
       this.showToast('⚡ 威龙动能喷气跃迁！', '#38bdf8');
     } else if (this.operator.id === 'stinger') {
-      // Stinger: Hormone Gun HoT + Healing Green Smoke Cloud!
       this.audio.playSkill('heal');
       this.healOverTime = 2.6;
       const smoke = new THREE.Mesh(
@@ -683,7 +1061,6 @@ export class DeltaGame3D {
       this.smokes.push({ mesh: smoke, life: 6.0, maxLife: 6.0 });
       this.showToast('💉 蜂医激素治疗 + 蜂巢绿烟启动！', '#34d399');
     } else {
-      // Luna: Recon Pulse Arrow (10s Wallhack!)
       this.audio.playSkill('scan');
       this.reconTimer = 10.0;
       const pulse = new THREE.Mesh(
@@ -736,17 +1113,9 @@ export class DeltaGame3D {
     });
   }
 
-  public tryStartSearch(): void {
-    if (this.searchingBox) return;
-    const box = this.findNearestUnsearchedBox();
-    if (!box) return;
-    this.searchingBox = box;
-    this.searchProgress = 0;
-  }
-
-  private findNearestUnsearchedBox(): LiveLootBox | null {
+  private findNearestBox(): LiveLootBox | null {
     let best: LiveLootBox | null = null;
-    let bestD = 3.2; // 3.2 meters
+    let bestD = 3.6;
     for (const b of this.boxes) {
       if (b.searched) continue;
       const d = Math.hypot(b.x3 - this.px, b.z3 - this.pz);
@@ -758,53 +1127,24 @@ export class DeltaGame3D {
     return best;
   }
 
-  private completeSearch(box: LiveLootBox): void {
-    box.searched = true;
-    this.searchingBox = null;
-    this.searchProgress = 0;
-
-    // Hide floating beacon on searched 3D container
-    const beacon = box.mesh.getObjectByName('beacon');
-    if (beacon) beacon.visible = false;
-
-    if (box.kind === 'med') {
-      this.medkits += 1;
-      this.plates += 1;
-      this.showToast('💉 医疗箱：医疗包 +1 · 护甲板 +1', '#4ade80');
-    } else if (box.kind === 'weapon') {
-      this.grenades += 1;
-    }
-
-    const itemCount = box.kind === 'safe' || box.guaranteedHigh ? 2 : 1;
-    let bestRank = 0;
-    const ranks = { common: 1, blue: 2, purple: 3, gold: 4, red: 5 };
-    let lastItem: LootItemDef | null = null;
-
-    for (let i = 0; i < itemCount; i++) {
-      const item = rollLootItem(box.kind, this.map.lootTierBonus, Boolean(box.guaranteedHigh));
-      this.backpack.push(item);
-      lastItem = item;
-      if (ranks[item.rarity] > bestRank) bestRank = ranks[item.rarity];
-
-      if (item.rarity === 'red') {
-        this.redFlashTimer = 3.2;
-        this.redAlertItem = item;
-      }
-    }
-
-    const revealRarity =
-      bestRank >= 5 ? 'red' : bestRank === 4 ? 'gold' : bestRank === 3 ? 'purple' : 'blue';
-    this.audio.playLootReveal(revealRarity);
-
-    if (lastItem) {
-      const st = RARITY_STYLE[lastItem.rarity];
-      this.showToast(`搜到 ${lastItem.icon} ${lastItem.name} (¥${lastItem.value.toLocaleString()})`, st.color);
-    }
-    this.emitHud();
-  }
-
   private getEyeHeight(): number {
     return this.py + (this.slideTimer > 0 ? 0.92 : 1.68);
+  }
+
+  private getCurrentZoneName(): string {
+    const x2d = this.px / WORLD_SCALE;
+    const y2d = this.pz / WORLD_SCALE;
+    if (this.map.id === 'space') {
+      if (x2d > 680 && x2d < 1180 && y2d > 400 && y2d < 740) return '核心区离心机室';
+      if (x2d < 460 && y2d > 430 && y2d < 740) return 'H4 测试机库';
+      if (y2d < 340 && x2d > 700 && x2d < 1160) return '总控数据室';
+      if (x2d > 1380 && y2d > 430 && y2d < 740) return '航天发射塔';
+      return 'H4 外围停机坪';
+    }
+    if (x2d > 620 && x2d < 1140 && y2d > 160 && y2d < 460) return '行政楼东/西楼';
+    if (x2d < 440 && y2d > 400 && y2d < 660) return '水泥厂';
+    if (x2d > 1300 && y2d > 440 && y2d < 690) return '东侧军营';
+    return '零号大坝外围';
   }
 
   private loop = (ts: number): void => {
@@ -812,35 +1152,52 @@ export class DeltaGame3D {
     this.lastTs = ts;
     this.time += dt;
 
+    this.fpsAccum += dt;
+    this.fpsFrames += 1;
+    if (this.fpsAccum >= 0.45) {
+      this.fpsDisplay = Math.round(this.fpsFrames / this.fpsAccum);
+      this.fpsAccum = 0;
+      this.fpsFrames = 0;
+    }
+
     if (this.state === 'playing') {
+      // Magnifying glass item reveal continues while looting container!
+      if (this.inventoryMode === 'loot' && this.activeLootBox?.items) {
+        this.lootRevealTimer -= dt;
+        if (this.lootRevealTimer <= 0) {
+          const nextUnrevealed = this.activeLootBox.items.find((i) => !i.revealed);
+          if (nextUnrevealed) {
+            nextUnrevealed.revealed = true;
+            this.audio.playLootReveal(nextUnrevealed.item.rarity);
+            this.lootRevealTimer = 0.42;
+            this.emitHud();
+          }
+        }
+      }
+
       if (this.isActiveControl()) {
         this.update(dt);
       }
     } else {
-      // Smooth cinematic orbit in lobby
       const cx = (this.map.width * WORLD_SCALE) / 2;
       const cz = (this.map.height * WORLD_SCALE) / 2;
-      this.camera.position.set(cx + Math.cos(this.time * 0.14) * 32, 22, cz + Math.sin(this.time * 0.14) * 32);
+      this.camera.position.set(cx + Math.cos(this.time * 0.14) * 34, 20, cz + Math.sin(this.time * 0.14) * 34);
       this.camera.lookAt(cx, 2, cz);
     }
 
-    // Animate glowing beacons & green smoke pillars
     for (const b of this.boxes) {
       if (b.searched) continue;
       const beacon = b.mesh.getObjectByName('beacon');
       if (beacon) {
         beacon.rotation.y = this.time * 2.4;
-        beacon.position.y = (b.kind === 'safe' ? 1.55 : 1.15) + Math.sin(this.time * 3.5 + b.id) * 0.12;
+        const baseY = b.kind === 'safe' ? 1.55 : b.kind === 'deathbox' ? 0.92 : 1.15;
+        beacon.position.y = baseY + Math.sin(this.time * 3.5 + b.id) * 0.1;
       }
     }
-    for (const ex of this.extractMarkers) {
-      ex.rotation.y = this.time * 0.6;
-    }
+    for (const ex of this.extractMarkers) ex.rotation.y = this.time * 0.55;
 
     this.renderer.render(this.scene, this.camera);
-    if (this.state === 'playing') {
-      this.drawMinimap();
-    }
+    if (this.state === 'playing') this.drawMinimap();
     requestAnimationFrame(this.loop);
   };
 
@@ -855,6 +1212,7 @@ export class DeltaGame3D {
     if (this.exoTimer > 0) this.exoTimer = Math.max(0, this.exoTimer - dt);
     if (this.slideTimer > 0) this.slideTimer = Math.max(0, this.slideTimer - dt);
     if (this.reconTimer > 0) this.reconTimer = Math.max(0, this.reconTimer - dt);
+    if (this.swapTimer > 0) this.swapTimer = Math.max(0, this.swapTimer - dt);
     if (this.hitMarkerTimer > 0) {
       this.hitMarkerTimer -= dt;
       if (this.hitMarkerTimer <= 0) this.hitMarker = 'none';
@@ -869,13 +1227,42 @@ export class DeltaGame3D {
     }
     if (this.damageFlash > 0) this.damageFlash = Math.max(0, this.damageFlash - dt * 2.8);
 
-    // Stinger HoT healing
+    for (let i = this.killFeed.length - 1; i >= 0; i--) {
+      this.killFeed[i].ttl -= dt;
+      if (this.killFeed[i].ttl <= 0) this.killFeed.splice(i, 1);
+    }
+
     if (this.healOverTime > 0) {
       this.healOverTime = Math.max(0, this.healOverTime - dt);
       this.hp = Math.min(this.maxHp, this.hp + 30 * dt);
     }
 
-    // 1. First-Person Movement & Vertical Gravity
+    // Timed Medkit / Armor Repair action
+    if (this.activeAction) {
+      this.activeAction.remaining -= dt;
+      if (this.activeAction.remaining <= 0) {
+        if (this.activeAction.kind === 'medkit') {
+          this.medkits -= 1;
+          this.hp = Math.min(this.maxHp, this.hp + 65);
+          this.audio.playSkill('heal');
+          this.showToast('💉 战地医疗箱生效 +65 HP', '#4ade80');
+        } else {
+          this.plates -= 1;
+          this.armor = Math.min(this.maxArmor, this.armor + 80);
+          this.helmet = Math.min(this.maxHelmet, this.helmet + 30);
+          this.audio.playReload();
+          this.showToast('🛡️ 护甲与头盔已修复！', '#38bdf8');
+        }
+        this.activeAction = null;
+        this.emitHud();
+      }
+    }
+
+    // 1. Tactical Lean (Q / E)
+    const targetLean = (this.keys.has('KeyE') ? 1 : 0) - (this.keys.has('KeyQ') ? 1 : 0);
+    this.leanAmount += (targetLean - this.leanAmount) * Math.min(1, dt * 11);
+
+    // 2. First-Person Movement & Gravity
     const fwdX = -Math.sin(this.yaw);
     const fwdZ = -Math.cos(this.yaw);
     const rightX = Math.cos(this.yaw);
@@ -886,7 +1273,7 @@ export class DeltaGame3D {
     if (this.slideTimer > 0) {
       moveX = this.slideDirX;
       moveZ = this.slideDirZ;
-    } else if (this.isActiveControl()) {
+    } else {
       if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) {
         moveX += fwdX;
         moveZ += fwdZ;
@@ -906,115 +1293,108 @@ export class DeltaGame3D {
     }
 
     const moving = moveX !== 0 || moveZ !== 0;
-    const sprinting =
-      !this.isAds &&
-      this.slideTimer <= 0 &&
-      (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')) &&
-      moving &&
-      this.stamina > 5;
-
-    if (sprinting) this.stamina = Math.max(0, this.stamina - 28 * dt);
-    else this.stamina = Math.min(100, this.stamina + 24 * dt);
-
-    let speed = this.isAds ? 4.8 : sprinting ? 10.6 : 7.4;
-    if (this.exoTimer > 0) speed *= 1.38;
-    if (this.slideTimer > 0) speed = 13.8;
-
     if (moving) {
-      const len = Math.hypot(moveX, moveZ);
-      const nx = this.px + (moveX / len) * speed * dt;
-      const nz = this.pz + (moveZ / len) * speed * dt;
-      this.move3DCircle(this.px, this.pz, nx, nz, 0.55, (x, z) => {
-        this.px = x;
-        this.pz = z;
-      });
-      this.walkBobPhase += dt * (sprinting ? 14 : 9.5);
+      const mlen = Math.hypot(moveX, moveZ);
+      moveX /= mlen;
+      moveZ /= mlen;
     }
 
-    // Jump & gravity
-    if (this.py > 0 || this.vy !== 0) {
-      this.vy -= 19.5 * dt;
-      this.py += this.vy * dt;
-      if (this.py <= 0) {
-        this.py = 0;
-        this.vy = 0;
-      }
+    const holdingShift = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    const sprinting = holdingShift && moving && !this.isAds && !this.activeAction && this.stamina > 3;
+    if (sprinting) this.stamina = Math.max(0, this.stamina - 22 * dt);
+    else this.stamina = Math.min(100, this.stamina + 18 * dt);
+
+    const speedMul = this.exoTimer > 0 ? 1.48 : this.slideTimer > 0 ? 1.65 : this.isAds ? 0.58 : this.activeAction ? 0.5 : sprinting ? 1.38 : 1.0;
+    const speed = 7.4 * speedMul;
+    this.move3DCircle(this.px, this.pz, this.px + moveX * speed * dt, this.pz + moveZ * speed * dt, 0.55, (rx, rz) => {
+      this.px = rx;
+      this.pz = rz;
+    });
+
+    this.vy -= 18 * dt;
+    this.py += this.vy * dt;
+    if (this.py <= 0) {
+      this.py = 0;
+      this.vy = 0;
     }
 
-    // Update FPS camera position, head bob & ADS FOV zoom!
-    const bobY = moving && this.py <= 0.02 && this.slideTimer <= 0 ? Math.sin(this.walkBobPhase) * (this.isAds ? 0.015 : 0.055) : 0;
-    this.camera.position.set(this.px, this.getEyeHeight() + bobY, this.pz);
-    this.camera.rotation.set(this.pitch + this.recoilKick * 0.045, this.yaw, 0, 'YXZ');
-
-    const targetFov = this.isAds ? 50 : this.exoTimer > 0 ? 84 : sprinting ? 80 : 75;
-    this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 12);
+    // 3. Camera Lean Offset, ADS Zoom (1X Holo vs 7.25X AWM Scope!) & Subtle Breath Sway
+    const adsTarget = this.isAds && !this.activeAction && this.swapTimer <= 0 ? 1 : 0;
+    this.adsBlend += (adsTarget - this.adsBlend) * Math.min(1, dt * 13);
+    const isSniper = Boolean(this.weapon.isSniper);
+    const targetFov = isSniper ? 75 - this.adsBlend * 59 : 75 - this.adsBlend * 22;
+    this.camera.fov = targetFov;
     this.camera.updateProjectionMatrix();
 
-    // Update 3D Weapon Viewmodel (ADS lerp, recoil kick, reload tilt)
-    this.adsBlend += ((this.isAds ? 1 : 0) - this.adsBlend) * Math.min(1, dt * 14);
-    this.recoilKick = Math.max(0, this.recoilKick - dt * 11);
+    this.sniperScopeActive = isSniper && this.adsBlend > 0.72;
+    const breathHolding = this.sniperScopeActive && holdingShift;
+
+    let swayX = 0;
+    let swayY = 0;
+    if (this.sniperScopeActive && !breathHolding) {
+      swayX = Math.sin(this.time * 1.45) * 0.004;
+      swayY = Math.cos(this.time * 1.05) * 0.003;
+    }
+
+    const leanOffset = this.leanAmount * 0.52;
+    let camX = this.px + rightX * leanOffset;
+    let camZ = this.pz + rightZ * leanOffset;
+    if (this.collidesWall3D(camX, camZ, 0.25)) {
+      camX = this.px;
+      camZ = this.pz;
+    }
+
+    this.walkBobPhase += dt * (moving ? (sprinting ? 12.5 : 8.5) : 1.6);
+    const bobY = moving ? Math.sin(this.walkBobPhase) * 0.042 : 0;
+    this.camera.position.set(camX, this.getEyeHeight() + bobY, camZ);
+    this.camera.rotation.set(this.pitch + swayY + this.recoilKick * 0.02, this.yaw + swayX, -this.leanAmount * 0.19, 'YXZ');
+
+    // Viewmodel Positioning & Hide During Full-Screen 7.25x Sniper Scope
+    this.recoilKick = Math.max(0, this.recoilKick - dt * 9.5);
+    if (this.viewmodelGroup) {
+      this.viewmodelGroup.visible = !this.sniperScopeActive;
+      const vx = THREE.MathUtils.lerp(0.22, 0.0, this.adsBlend);
+      const vy = THREE.MathUtils.lerp(-0.21, -0.095, this.adsBlend) - this.swapTimer * 0.9 - (this.activeAction ? 0.16 : 0);
+      const vz = THREE.MathUtils.lerp(-0.44, -0.28, this.adsBlend) + this.recoilKick * 0.055;
+      this.viewmodelGroup.position.set(vx, vy + bobY * 0.4, vz);
+      this.viewmodelGroup.rotation.set(this.recoilKick * 0.06, 0, -this.leanAmount * 0.08);
+    }
+    if (this.viewmodelLaser) {
+      this.viewmodelLaser.visible = !isSniper && !this.sniperScopeActive && !this.activeAction;
+    }
     if (this.muzzleTimer > 0) {
       this.muzzleTimer -= dt;
-      if (this.muzzleTimer <= 0) {
-        if (this.viewmodelMuzzle) this.viewmodelMuzzle.visible = false;
-        this.muzzleLight.intensity = 0;
-      }
+      if (this.viewmodelMuzzle) this.viewmodelMuzzle.visible = this.muzzleTimer > 0;
+      this.muzzleLight.intensity = this.muzzleTimer > 0 ? 2.4 : 0;
     }
 
-    if (this.viewmodelGroup) {
-      const hipX = 0.24;
-      const hipY = -0.22;
-      const hipZ = -0.46;
-      const adsX = 0.0;
-      const adsY = -0.095;
-      const adsZ = -0.34;
-      const bx = hipX + (adsX - hipX) * this.adsBlend;
-      const by = hipY + (adsY - hipY) * this.adsBlend;
-      const bz = hipZ + (adsZ - hipZ) * this.adsBlend + this.recoilKick * 0.065;
-
-      const swayX = Math.cos(this.walkBobPhase * 0.5) * 0.012 * (1 - this.adsBlend * 0.8);
-      const reloadTilt = this.reloadTimer > 0 ? Math.sin((this.reloadTimer / this.weapon.reloadTime) * Math.PI) * 0.7 : 0;
-      this.viewmodelGroup.position.set(bx + swayX, by - reloadTilt * 0.14, bz);
-      this.viewmodelGroup.rotation.set(this.recoilKick * 0.12 - reloadTilt * 0.6, 0, reloadTilt * 0.35);
-    }
-
-    // 2. Search progress
-    if (this.searchingBox) {
-      const d = Math.hypot(this.searchingBox.x3 - this.px, this.searchingBox.z3 - this.pz);
-      if (d > 3.6) {
-        this.searchingBox = null;
-        this.searchProgress = 0;
-      } else {
-        this.searchProgress += dt / 0.72;
-        if (this.searchProgress >= 1) {
-          this.completeSearch(this.searchingBox);
-        }
-      }
-    }
-
-    // 3. Reload & Shooting
+    // 4. Reload & Shooting
     if (this.reloadTimer > 0) {
       this.reloadTimer -= dt;
       if (this.reloadTimer <= 0) {
-        this.ammo = this.weapon.magSize;
+        const needed = this.weapon.magSize - this.ammo;
+        const take = Math.min(needed, this.reserveAmmo);
+        this.ammo += take;
+        this.reserveAmmo -= take;
         this.reloadTimer = 0;
       }
     }
 
     if (this.fireCd > 0) this.fireCd -= dt;
-    if (this.mouseDown && this.isActiveControl() && this.reloadTimer <= 0 && this.fireCd <= 0) {
+    if (this.mouseDown && !this.activeAction && this.swapTimer <= 0 && this.reloadTimer <= 0 && this.fireCd <= 0) {
       if (this.ammo > 0) this.firePlayerShot3D();
       else this.startReload();
     }
 
-    // 4. World updates
+    // 5. World entities
+    this.updateAllies3D(dt);
     this.updateEnemies3D(dt);
     this.updateGrenades3D(dt);
     this.updateFx3D(dt);
     this.updateExtraction3D(dt);
 
     this.hudAccum += dt;
-    if (this.hudAccum >= 0.06) {
+    if (this.hudAccum >= 0.05) {
       this.hudAccum = 0;
       this.emitHud();
     }
@@ -1023,8 +1403,8 @@ export class DeltaGame3D {
   private firePlayerShot3D(): void {
     this.ammo -= 1;
     this.fireCd = this.weapon.fireInterval;
-    this.recoilKick = Math.min(1.5, this.recoilKick + (this.isAds ? 0.42 : 0.68));
-    this.muzzleTimer = 0.05;
+    this.recoilKick = Math.min(1.8, this.recoilKick + (this.weapon.isSniper ? 1.45 : this.isAds ? 0.38 : 0.65));
+    this.muzzleTimer = 0.045;
     if (this.viewmodelMuzzle) {
       this.viewmodelMuzzle.visible = true;
       this.viewmodelMuzzle.rotation.z = Math.random() * Math.PI;
@@ -1032,8 +1412,7 @@ export class DeltaGame3D {
     this.muzzleLight.intensity = 2.6;
     this.audio.playGunshot(this.weapon.id);
 
-    // Raycast shot from camera center + slight spread (tightened when ADS!)
-    const spread = this.weapon.spread * (this.isAds ? 0.25 : 0.75);
+    const spread = this.weapon.isSniper && this.isAds ? 0.0015 : this.weapon.spread * (this.isAds ? 0.25 : 0.78);
     const dir = new THREE.Vector3(
       (Math.random() - 0.5) * spread,
       (Math.random() - 0.5) * spread,
@@ -1043,10 +1422,9 @@ export class DeltaGame3D {
       .normalize();
 
     const origin = this.camera.position.clone();
-    const maxRange = 90;
+    const maxRange = 110;
     const wallDist = this.raycastWallDist3D(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, maxRange);
 
-    // Check closest enemy hit along ray (Body + 2.2x Headshot!)
     let bestEnemyIdx = -1;
     let bestDist = wallDist;
     let isHeadshot = false;
@@ -1064,7 +1442,6 @@ export class DeltaGame3D {
       const hz = origin.z + dir.z * proj;
       const radial = Math.hypot(hx - e.x, hz - e.z);
 
-      // Headshot box check (y around 1.45*s .. 1.92*s)
       if (hy >= 1.44 * s && hy <= 1.94 * s && radial <= 0.44 * s) {
         bestDist = proj;
         bestEnemyIdx = i;
@@ -1077,8 +1454,7 @@ export class DeltaGame3D {
     }
 
     const endPt = origin.clone().addScaledVector(dir, bestDist);
-    // Spawn visible tracer beam from weapon muzzle to impact point
-    const muzzleWorld = new THREE.Vector3(this.isAds ? 0 : 0.16, -0.1, -0.75).applyMatrix4(this.camera.matrixWorld);
+    const muzzleWorld = new THREE.Vector3(this.isAds ? 0 : 0.16, -0.1, -0.82).applyMatrix4(this.camera.matrixWorld);
     this.spawnTracer3D(muzzleWorld, endPt, this.weapon.color);
 
     if (bestEnemyIdx >= 0) {
@@ -1088,32 +1464,30 @@ export class DeltaGame3D {
       const dmg = this.weapon.damage * (isHeadshot ? 2.2 : 1.0);
       this.applyDamageToEnemy(e, dmg, this.weapon.penetration, isHeadshot);
       if (e.hp <= 0) {
-        this.onEnemyKilled3D(e, bestEnemyIdx);
+        this.onEnemyKilled3D(e, bestEnemyIdx, this.operator.name, isHeadshot);
         this.hitMarker = 'kill';
       } else {
         this.hitMarker = isHeadshot ? 'headshot' : 'normal';
       }
-      this.hitMarkerTimer = 0.22;
+      this.hitMarkerTimer = 0.24;
       if (isHeadshot) {
         this.showToast(`🎯 精准爆头 HEADSHOT! (-${Math.round(dmg)})`, '#fde047');
       }
     } else if (bestDist < maxRange) {
-      // Spark impact sphere on wall
-      this.spawnImpactPop(endPt, '#fde047', 0.25);
+      this.spawnImpactPop(endPt, '#fde047', 0.22);
     }
 
-    // Alert enemies within 32m of gunfire
     for (const e of this.enemies) {
-      if (Math.hypot(e.x - this.px, e.z - this.pz) < 32) e.alerted = true;
+      if (Math.hypot(e.x - this.px, e.z - this.pz) < 34) e.alerted = true;
     }
 
-    if (this.ammo === 0) this.startReload();
+    if (this.ammo === 0 && this.reserveAmmo > 0) this.startReload();
   }
 
   private applyDamageToEnemy(e: Soldier3D, dmg: number, pen: number, headshot: boolean): void {
     if (e.armor > 0) {
       const absorbed = dmg * (1 - pen * 0.72);
-      const hpDmg = dmg - absorbed * 0.62;
+      const hpDmg = dmg - absorbed * 0.6;
       e.armor = Math.max(0, e.armor - absorbed);
       e.hp -= hpDmg;
       this.audio.playHit(true, headshot);
@@ -1123,28 +1497,112 @@ export class DeltaGame3D {
     }
   }
 
-  private onEnemyKilled3D(e: Soldier3D, idx: number): void {
+  private onEnemyKilled3D(e: Soldier3D, idx: number, killerName: string, headshot: boolean): void {
     this.scene.remove(e.root);
     this.enemies.splice(idx, 1);
     this.kills += 1;
-    this.spawnImpactPop(new THREE.Vector3(e.x, 1.1, e.z), e.isBoss ? '#facc15' : '#ef4444', e.isBoss ? 2.2 : 0.9);
+    this.audio.playKill();
+    this.spawnImpactPop(new THREE.Vector3(e.x, 1.1, e.z), e.isBoss ? '#facc15' : '#ef4444', e.isBoss ? 2.2 : 0.85);
 
-    // Drop a lootable 3D tactical crate right at enemy position!
+    this.killFeed.unshift({
+      id: this.nextId++,
+      killer: killerName,
+      victim: e.name,
+      headshot,
+      ttl: 5.5,
+    });
+    if (this.killFeed.length > 4) this.killFeed.pop();
+
+    // Drop a military death box right where the enemy fell!
     this.spawnLootBox3D(
       {
         x: e.x / WORLD_SCALE,
         y: e.z / WORLD_SCALE,
-        kind: e.isBoss ? 'safe' : 'crate',
-        label: e.isBoss ? `${e.name}的首领机密箱` : '敌兵战利品盒',
+        kind: e.isBoss ? 'safe' : 'deathbox',
+        label: e.isBoss ? `${e.name}的首领机密箱` : `${e.name}的战利品盒`,
       },
       e.isBoss
     );
 
     this.showToast(
-      e.isBoss ? `🏆 击毙首领【${e.name}】！快搜首领金色机密箱！` : `✓ 淘汰 ${e.name}`,
+      e.isBoss ? `🏆 击毙首领【${e.name}】！快按 [F] 舔包！` : `✓ 淘汰 ${e.name}（掉落战利品盒）`,
       e.isBoss ? '#facc15' : '#cbd5e1'
     );
     if (e.isBoss) this.audio.playLootReveal('gold');
+  }
+
+  private updateAllies3D(dt: number): void {
+    for (const a of this.allies) {
+      if (a.hp <= 0) continue;
+      if (a.muzzleTimer > 0) {
+        a.muzzleTimer -= dt;
+        a.muzzle.visible = a.muzzleTimer > 0;
+      }
+
+      // Follow player in tactical flank formation
+      const sideSign = a.slot === 2 ? 1 : -1;
+      const rightX = Math.cos(this.yaw);
+      const rightZ = -Math.sin(this.yaw);
+      const fwdX = -Math.sin(this.yaw);
+      const fwdZ = -Math.cos(this.yaw);
+      const desiredX = this.px + rightX * sideSign * 3.4 - fwdX * 2.2;
+      const desiredZ = this.pz + rightZ * sideSign * 3.4 - fwdZ * 2.2;
+
+      const fx = desiredX - a.x;
+      const fz = desiredZ - a.z;
+      const fd = Math.hypot(fx, fz);
+      if (fd > 1.4) {
+        const spd = fd > 8 ? 8.2 : 5.4;
+        this.move3DCircle(a.x, a.z, a.x + (fx / fd) * spd * dt, a.z + (fz / fd) * spd * dt, a.radius, (rx, rz) => {
+          a.x = rx;
+          a.z = rz;
+        });
+        a.walkPhase += dt * 9;
+        a.legL.rotation.x = Math.sin(a.walkPhase) * 0.45;
+        a.legR.rotation.x = -Math.sin(a.walkPhase) * 0.45;
+      } else {
+        a.legL.rotation.x = 0;
+        a.legR.rotation.x = 0;
+      }
+      a.root.position.set(a.x, 0, a.z);
+
+      // Engage closest visible enemy within 26m
+      let target: Soldier3D | null = null;
+      let tIdx = -1;
+      let bestD = 26;
+      this.enemies.forEach((e, idx) => {
+        const d = Math.hypot(e.x - a.x, e.z - a.z);
+        if (d < bestD) {
+          const los = this.raycastWallDist3D(a.x, 1.4, a.z, (e.x - a.x) / d, 0, (e.z - a.z) / d, d);
+          if (los >= d - 0.6) {
+            bestD = d;
+            target = e;
+            tIdx = idx;
+          }
+        }
+      });
+
+      a.fireCd -= dt;
+      if (target) {
+        const te = target as Soldier3D;
+        a.yaw = Math.atan2(te.x - a.x, te.z - a.z);
+        a.root.rotation.y = a.yaw;
+        if (a.fireCd <= 0) {
+          a.fireCd = 0.72 + Math.random() * 0.35;
+          a.muzzleTimer = 0.05;
+          a.muzzle.visible = true;
+          this.spawnTracer3D(new THREE.Vector3(a.x, 1.35, a.z), new THREE.Vector3(te.x, 1.25, te.z), '#4ade80');
+          if (Math.random() < 0.65) {
+            te.hp -= 12;
+            te.alerted = true;
+            if (te.hp <= 0) this.onEnemyKilled3D(te, tIdx, `[${a.slot}] ${a.name}`, false);
+          }
+        }
+      } else if (fd > 1.4) {
+        a.yaw = Math.atan2(fx, fz);
+        a.root.rotation.y = a.yaw;
+      }
+    }
   }
 
   private updateEnemies3D(dt: number): void {
@@ -1195,6 +1653,9 @@ export class DeltaGame3D {
           e.x = rx;
           e.z = rz;
         });
+        e.walkPhase += dt * 7.5;
+        e.legL.rotation.x = Math.sin(e.walkPhase) * 0.4;
+        e.legR.rotation.x = -Math.sin(e.walkPhase) * 0.4;
         e.root.position.set(e.x, 0, e.z);
 
         e.fireCd -= dt;
@@ -1204,7 +1665,7 @@ export class DeltaGame3D {
           this.audio.playGunshot('enemy');
 
           const start = new THREE.Vector3(e.x, 1.35, e.z);
-          const accuracy = e.isBoss ? 0.72 : 0.52;
+          const accuracy = e.isBoss ? 0.68 : 0.46;
           const hit = Math.random() < accuracy && this.slideTimer <= 0;
           const end = new THREE.Vector3(
             this.px + (hit ? 0 : (Math.random() - 0.5) * 2.2),
@@ -1213,9 +1674,7 @@ export class DeltaGame3D {
           );
           this.spawnTracer3D(start, end, '#ff4d6d');
 
-          if (hit) {
-            this.damagePlayer(e.isBoss ? 15 : 10, e.isBoss ? 0.45 : 0.25);
-          }
+          if (hit) this.damagePlayer(e.isBoss ? 14 : 9, e.isBoss ? 0.42 : 0.24);
 
           if (e.isBoss) {
             if (e.burstLeft <= 0) {
@@ -1226,7 +1685,7 @@ export class DeltaGame3D {
               e.fireCd = e.burstLeft > 0 ? 0.16 : 1.05;
             }
           } else {
-            e.fireCd = 0.85 + Math.random() * 0.55;
+            e.fireCd = 0.88 + Math.random() * 0.55;
           }
         }
       } else {
@@ -1243,6 +1702,9 @@ export class DeltaGame3D {
             e.x = rx;
             e.z = rz;
           });
+          e.walkPhase += dt * 4.5;
+          e.legL.rotation.x = Math.sin(e.walkPhase) * 0.28;
+          e.legR.rotation.x = -Math.sin(e.walkPhase) * 0.28;
           e.root.position.set(e.x, 0, e.z);
         }
       }
@@ -1251,7 +1713,13 @@ export class DeltaGame3D {
 
   private damagePlayer(dmg: number, pen: number): void {
     this.damageFlash = 1.0;
-    if (this.armor > 0) {
+    const hitHelmet = Math.random() < 0.22;
+    if (hitHelmet && this.helmet > 0) {
+      const absorbed = dmg * 0.65 * (1 - pen * 0.35);
+      this.helmet = Math.max(0, this.helmet - absorbed * 0.9);
+      this.hp -= Math.max(2, dmg - absorbed);
+      this.audio.playHit(true);
+    } else if (this.armor > 0) {
       const absorbed = dmg * this.armorReduction * (1 - pen * 0.45);
       const hpDmg = Math.max(2, dmg - absorbed);
       this.armor = Math.max(0, this.armor - absorbed * 1.1);
@@ -1282,16 +1750,12 @@ export class DeltaGame3D {
       if (this.collidesWall3D(nx, g.z, 0.2)) {
         g.vx = -g.vx * 0.45;
         hitSolid = true;
-      } else {
-        g.x = nx;
-      }
+      } else g.x = nx;
 
       if (this.collidesWall3D(g.x, nz, 0.2)) {
         g.vz = -g.vz * 0.45;
         hitSolid = true;
-      } else {
-        g.z = nz;
-      }
+      } else g.z = nz;
 
       if (ny <= 0.14) {
         g.y = 0.14;
@@ -1299,9 +1763,7 @@ export class DeltaGame3D {
         g.vx *= 0.72;
         g.vz *= 0.72;
         hitSolid = true;
-      } else {
-        g.y = ny;
-      }
+      } else g.y = ny;
 
       g.mesh.position.set(g.x, g.y, g.z);
 
@@ -1316,7 +1778,6 @@ export class DeltaGame3D {
   private detonate3D(x: number, y: number, z: number): void {
     this.audio.playGrenadeBoom();
     this.spawnImpactPop(new THREE.Vector3(x, Math.max(0.6, y), z), '#fb923c', 6.5);
-
     const blastR = 9.5;
     for (let j = this.enemies.length - 1; j >= 0; j--) {
       const e = this.enemies[j];
@@ -1326,7 +1787,7 @@ export class DeltaGame3D {
         e.alerted = true;
         e.hitFlash = 0.2;
         this.applyDamageToEnemy(e, dmg, 0.75, false);
-        if (e.hp <= 0) this.onEnemyKilled3D(e, j);
+        if (e.hp <= 0) this.onEnemyKilled3D(e, j, `${this.operator.name} (手雷)`, false);
       }
     }
   }
@@ -1357,9 +1818,7 @@ export class DeltaGame3D {
         this.scene.remove(t.mesh);
         t.mesh.geometry.dispose();
         this.tracers.splice(i, 1);
-      } else {
-        (t.mesh.material as THREE.LineBasicMaterial).opacity = t.life / t.maxLife;
-      }
+      } else (t.mesh.material as THREE.LineBasicMaterial).opacity = t.life / t.maxLife;
     }
 
     for (let i = this.blasts.length - 1; i >= 0; i--) {
@@ -1382,9 +1841,7 @@ export class DeltaGame3D {
       if (s.life <= 0) {
         this.scene.remove(s.mesh);
         this.smokes.splice(i, 1);
-      } else {
-        (s.mesh.material as THREE.MeshBasicMaterial).opacity = Math.min(0.32, (s.life / s.maxLife) * 0.4);
-      }
+      } else (s.mesh.material as THREE.MeshBasicMaterial).opacity = Math.min(0.32, (s.life / s.maxLife) * 0.4);
     }
   }
 
@@ -1415,9 +1872,7 @@ export class DeltaGame3D {
           this.lastExtractWhole = whole;
           this.audio.playExtractTick();
         }
-        if (this.extractTimer <= 0) {
-          this.handleExtracted();
-        }
+        if (this.extractTimer <= 0) this.handleExtracted();
       }
     } else {
       this.extractTimer = 0;
@@ -1426,24 +1881,24 @@ export class DeltaGame3D {
   }
 
   private handleExtracted(): void {
-    if (document.pointerLockElement === this.canvas) document.exitPointerLock();
+    this.releaseLockForUi();
     this.state = 'extracted';
+    this.inventoryMode = 'none';
+    this.activeLootBox = null;
     this.freeLookMode = false;
-    this.mouseDown = false;
-    this.isAds = false;
     const totalVal = this.getBackpackValue();
-    const reds = this.backpack.filter((i) => i.rarity === 'red').length;
+    const reds = this.backpack.filter((i) => i.item.rarity === 'red').length;
     this.store.recordExtraction(totalVal, reds);
     this.audio.playExtractSuccess();
     this.emitHud();
   }
 
   private handleKia(): void {
-    if (document.pointerLockElement === this.canvas) document.exitPointerLock();
+    this.releaseLockForUi();
     this.state = 'kia';
+    this.inventoryMode = 'none';
+    this.activeLootBox = null;
     this.freeLookMode = false;
-    this.mouseDown = false;
-    this.isAds = false;
     const safeItem = this.getSafeboxItem();
     if (safeItem) this.store.addMoney(safeItem.value);
     this.audio.playGrenadeBoom();
@@ -1482,11 +1937,8 @@ export class DeltaGame3D {
       apply(nx, nz);
       return;
     }
-    if (!this.collidesWall3D(nx, prevZ, r)) {
-      apply(nx, prevZ);
-    } else if (!this.collidesWall3D(prevX, nz, r)) {
-      apply(prevX, nz);
-    }
+    if (!this.collidesWall3D(nx, prevZ, r)) apply(nx, prevZ);
+    else if (!this.collidesWall3D(prevX, nz, r)) apply(prevX, nz);
   }
 
   private raycastWallDist3D(
@@ -1504,121 +1956,210 @@ export class DeltaGame3D {
       const py = oy + dy * t;
       const pz = oz + dz * t;
       if (py <= 0.02) return t;
-      if (py <= 4.7 && this.collidesWall3D(px, pz, 0.05)) return t;
+      if (py <= 5.2 && this.collidesWall3D(px, pz, 0.05)) return t;
     }
     return maxDist;
   }
 
-  // ---- Top-Right 2D Tactical Radar Minimap ----
+  // ---- Top-Left Circular Rotating Minimap (authentic Delta Force!) ----
   private drawMinimap(): void {
     const ctx = this.minimapCtx;
-    const mw = this.minimapCanvas.width;
-    const mh = this.minimapCanvas.height;
-    const w3 = this.map.width * WORLD_SCALE;
-    const d3 = this.map.height * WORLD_SCALE;
-    const sx = mw / w3;
-    const sy = mh / d3;
+    const size = this.minimapCanvas.width;
+    const r = size / 2;
+    const scale = 2.0; // pixels per meter around player
 
-    ctx.clearRect(0, 0, mw, mh);
-    ctx.fillStyle = 'rgba(4, 12, 14, 0.88)';
-    ctx.fillRect(0, 0, mw, mh);
-
-    // Walls
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
-    for (const w of this.map.walls) {
-      ctx.fillRect(
-        w.x * WORLD_SCALE * sx,
-        w.y * WORLD_SCALE * sy,
-        Math.max(2, w.w * WORLD_SCALE * sx),
-        Math.max(2, w.h * WORLD_SCALE * sy)
-      );
-    }
-
-    // Extraction zones (green)
-    for (const ex of this.map.extracts) {
-      ctx.fillStyle = '#10b981';
-      ctx.beginPath();
-      ctx.arc(to3DX(ex.x) * sx, to3DZ(ex.y) * sy, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Unsearched Safes (gold) & boxes (cyan)
-    for (const b of this.boxes) {
-      if (b.searched) continue;
-      ctx.fillStyle = b.kind === 'safe' ? '#facc15' : '#38bdf8';
-      ctx.fillRect(b.x3 * sx - 2, b.z3 * sy - 2, 4, 4);
-    }
-
-    // Enemies (all visible when Luna Recon is active; otherwise boss or nearby alerted)
-    for (const e of this.enemies) {
-      if (this.reconTimer <= 0 && !e.isBoss && !e.alerted && Math.hypot(e.x - this.px, e.z - this.pz) > 26) {
-        continue;
-      }
-      ctx.fillStyle = e.isBoss ? '#facc15' : '#ff2a55';
-      ctx.beginPath();
-      ctx.arc(e.x * sx, e.z * sy, e.isBoss ? 4 : 2.6, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Player + View Cone
-    const pmx = this.px * sx;
-    const pmy = this.pz * sy;
-    const lookX = -Math.sin(this.yaw);
-    const lookZ = -Math.cos(this.yaw);
-    ctx.strokeStyle = '#6ee7b7';
-    ctx.lineWidth = 2;
+    ctx.clearRect(0, 0, size, size);
+    ctx.save();
     ctx.beginPath();
-    ctx.moveTo(pmx, pmy);
-    ctx.lineTo(pmx + lookX * 13, pmy + lookZ * 13);
+    ctx.arc(r, r, r - 2, 0, Math.PI * 2);
+    ctx.clip();
+
+    // Base radar fill
+    ctx.fillStyle = 'rgba(20, 27, 25, 0.88)';
+    ctx.fillRect(0, 0, size, size);
+
+    ctx.translate(r, r);
+    // Rotate map so "up" is always the player's forward look direction
+    ctx.rotate(this.yaw);
+
+    // Subtle range grid
+    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, 28, 0, Math.PI * 2);
+    ctx.arc(0, 0, 56, 0, Math.PI * 2);
     ctx.stroke();
 
+    // Buildings & containers
+    ctx.fillStyle = 'rgba(180, 195, 190, 0.48)';
+    for (const w of this.map.walls) {
+      const wx = (w.x * WORLD_SCALE - this.px) * scale;
+      const wz = (w.y * WORLD_SCALE - this.pz) * scale;
+      ctx.fillRect(wx, wz, w.w * WORLD_SCALE * scale, w.h * WORLD_SCALE * scale);
+    }
+
+    // Extraction points (green rings)
+    for (const ex of this.map.extracts) {
+      const exX = (to3DX(ex.x) - this.px) * scale;
+      const exZ = (to3DZ(ex.y) - this.pz) * scale;
+      ctx.fillStyle = '#10b981';
+      ctx.beginPath();
+      ctx.arc(exX, exZ, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Loot boxes (gold safe / orange deathbox / cyan weapon)
+    for (const b of this.boxes) {
+      if (b.searched) continue;
+      const bx = (b.x3 - this.px) * scale;
+      const bz = (b.z3 - this.pz) * scale;
+      ctx.fillStyle = b.kind === 'safe' ? '#facc15' : b.kind === 'deathbox' ? '#fb923c' : '#38bdf8';
+      ctx.fillRect(bx - 2.5, bz - 2.5, 5, 5);
+    }
+
+    // Friendly squadmates (bright green)
+    for (const a of this.allies) {
+      if (a.hp <= 0) continue;
+      const ax = (a.x - this.px) * scale;
+      const az = (a.z - this.pz) * scale;
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath();
+      ctx.arc(ax, az, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Enemies
+    for (const e of this.enemies) {
+      if (this.reconTimer <= 0 && !e.isBoss && !e.alerted && Math.hypot(e.x - this.px, e.z - this.pz) > 26) continue;
+      const ex = (e.x - this.px) * scale;
+      const ez = (e.z - this.pz) * scale;
+      ctx.fillStyle = e.isBoss ? '#facc15' : '#ff2a55';
+      ctx.beginPath();
+      ctx.arc(ex, ez, e.isBoss ? 4.2 : 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+
+    // Fixed Player Directional Chevron at center pointing UP
+    ctx.save();
+    ctx.translate(r, r);
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(pmx, pmy, 3.2, 0, Math.PI * 2);
+    ctx.moveTo(0, -6);
+    ctx.lineTo(4.5, 5);
+    ctx.lineTo(0, 2.5);
+    ctx.lineTo(-4.5, 5);
+    ctx.closePath();
     ctx.fill();
+    ctx.restore();
+  }
+
+  private projectSquadMarkers(): SquadMemberHud[] {
+    const w = this.canvas.clientWidth || window.innerWidth;
+    const h = this.canvas.clientHeight || window.innerHeight;
+    const v = new THREE.Vector3();
+
+    return this.allies.map((a) => {
+      v.set(a.x, 2.38, a.z).project(this.camera);
+      const visible = v.z < 1 && v.x > -1.05 && v.x < 1.05 && v.y > -1.05 && v.y < 1.05;
+      return {
+        slot: a.slot ?? 2,
+        name: a.name,
+        icon: a.icon ?? '🪖',
+        hp: Math.ceil(a.hp),
+        maxHp: a.maxHp,
+        alive: a.hp > 0,
+        dist: Math.round(Math.hypot(a.x - this.px, a.z - this.pz)),
+        screenX: (v.x * 0.5 + 0.5) * w,
+        screenY: (-v.y * 0.5 + 0.5) * h,
+        visible,
+      };
+    });
   }
 
   private emitHud(): void {
-    const nearBox = this.findNearestUnsearchedBox();
+    const nearBox = this.findNearestBox();
     let skillActiveText: string | null = null;
     if (this.exoTimer > 0) skillActiveText = `⚡ 机动加速 ${this.exoTimer.toFixed(1)}s`;
     else if (this.reconTimer > 0) skillActiveText = `🏹 透视侦察 ${this.reconTimer.toFixed(1)}s`;
     else if (this.healOverTime > 0) skillActiveText = `💉 激素回血中...`;
 
+    const headingDeg = (((-this.yaw * 180) / Math.PI) % 360 + 360) % 360;
+    const makeSlotInfo = (idx: 0 | 1) => {
+      const w = this.weaponSlots[idx];
+      return {
+        id: w.id,
+        shortName: w.shortName,
+        name: w.name,
+        ammo: this.slotAmmo[idx],
+        magSize: w.magSize,
+        reserve: this.slotReserve[idx],
+        caliber: w.caliber,
+        ammoTier: w.ammoTier,
+        ammoTierColor: w.ammoTierColor,
+        scopeZoom: w.scopeZoom,
+      };
+    };
+
     this.onHud({
       state: this.state,
       pointerLocked: this.isActiveControl(),
+      inventoryMode: this.inventoryMode,
+      fps: this.fpsDisplay,
+      headingDeg,
       money: this.store.get().money,
       mapName: this.map.name,
+      zoneName: this.getCurrentZoneName(),
       operatorName: this.operator.name,
       operatorIcon: this.operator.icon,
       skillName: this.operator.skillName,
       skillCooldown: this.skillCd,
       skillMaxCooldown: this.operator.skillCooldown,
       skillActiveText,
-      weaponName: this.weapon.name,
+      activeSlot: this.activeSlot,
+      slots: [makeSlotInfo(0), makeSlotInfo(1)],
+      weaponName: this.weapon.shortName,
       ammo: this.ammo,
       magSize: this.weapon.magSize,
+      reserveAmmo: this.reserveAmmo,
+      caliber: this.weapon.caliber,
+      ammoTier: this.weapon.ammoTier,
+      ammoTierColor: this.weapon.ammoTierColor,
+      scopeZoom: this.weapon.scopeZoom,
       reloading: this.reloadTimer > 0,
       reloadProgress: this.reloadTimer > 0 ? 1 - this.reloadTimer / this.weapon.reloadTime : 0,
       isAds: this.isAds,
+      sniperScopeActive: this.sniperScopeActive,
+      breathHolding: this.sniperScopeActive && (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')),
+      leanAmount: this.leanAmount,
       hp: Math.ceil(this.hp),
       maxHp: this.maxHp,
       armor: Math.ceil(this.armor),
       maxArmor: this.maxArmor,
+      helmet: Math.ceil(this.helmet),
+      maxHelmet: this.maxHelmet,
+      helmetName: this.helmetName,
+      armorName: this.armorName,
       stamina: Math.round(this.stamina),
       medkits: this.medkits,
       plates: this.plates,
       grenades: this.grenades,
       kills: this.kills,
+      totalWeight: this.getTotalWeight(),
       backpack: [...this.backpack],
       backpackValue: this.getBackpackValue(),
+      safeboxCellsUsed: this.getSafeboxCellsUsed(),
+      safeboxCellsMax: SAFEBOX_MAX_CELLS,
       safeboxItem: this.getSafeboxItem(),
+      activeLootLabel: this.activeLootBox ? this.activeLootBox.label : '',
+      activeLootItems: this.activeLootBox?.items ? [...this.activeLootBox.items] : [],
       extractRemaining: this.extractTimer > 0 ? this.extractTimer : null,
       extractZoneName: this.activeExtractName,
-      interactPrompt: nearBox && !this.searchingBox ? `按 [F] 搜索：${nearBox.label}` : null,
-      searchProgress: this.searchingBox ? this.searchProgress : null,
-      searchingLabel: this.searchingBox ? this.searchingBox.label : '',
+      interactPrompt: nearBox && this.inventoryMode === 'none' ? `按 [F] 打开搜索：${nearBox.label}` : null,
+      activeAction: this.activeAction ? { ...this.activeAction } : null,
+      squad: this.projectSquadMarkers(),
+      killFeed: [...this.killFeed],
       hitMarker: this.hitMarker,
       redAlertItem: this.redAlertItem,
       toastMessage: this.toastMessage,

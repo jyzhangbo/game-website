@@ -34,14 +34,14 @@ export class TacticalAudio {
     const ctx = this.ensure();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const dur = weapon === 'akm' || weapon === 'm250' ? 0.11 : 0.075;
+    const dur = weapon === 'awm' ? 0.24 : weapon === 'akm' || weapon === 'm250' ? 0.11 : 0.072;
 
     // White noise crack
     const len = Math.floor(ctx.sampleRate * dur);
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < len; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.2);
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, weapon === 'awm' ? 1.7 : 2.2);
     }
 
     const noise = ctx.createBufferSource();
@@ -50,12 +50,22 @@ export class TacticalAudio {
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
     filter.frequency.setValueAtTime(
-      weapon === 'mp5' ? 1600 : weapon === 'akm' ? 820 : weapon === 'm250' ? 680 : 1200,
+      weapon === 'awm'
+        ? 520
+        : weapon === 'k437'
+          ? 1450
+          : weapon === 'mp5'
+            ? 1600
+            : weapon === 'akm'
+              ? 820
+              : weapon === 'm250'
+                ? 680
+                : 1200,
       now
     );
 
     const gain = ctx.createGain();
-    const vol = weapon === 'enemy' ? 0.08 : weapon === 'm250' ? 0.2 : 0.16;
+    const vol = weapon === 'enemy' ? 0.07 : weapon === 'awm' ? 0.26 : weapon === 'm250' ? 0.2 : 0.15;
     gain.gain.setValueAtTime(vol, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
@@ -65,18 +75,18 @@ export class TacticalAudio {
     noise.start(now);
     noise.stop(now + dur);
 
-    // Low mechanical punch
+    // Low mechanical punch (suppressed thump for K437, cannon boom for AWM!)
     const osc = ctx.createOscillator();
     const og = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(weapon === 'akm' || weapon === 'm250' ? 150 : 210, now);
-    osc.frequency.exponentialRampToValueAtTime(42, now + 0.065);
-    og.gain.setValueAtTime(weapon === 'enemy' ? 0.05 : 0.14, now);
-    og.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+    osc.type = weapon === 'awm' ? 'sawtooth' : 'triangle';
+    osc.frequency.setValueAtTime(weapon === 'awm' ? 120 : weapon === 'akm' || weapon === 'm250' ? 150 : 210, now);
+    osc.frequency.exponentialRampToValueAtTime(weapon === 'awm' ? 28 : 42, now + (weapon === 'awm' ? 0.18 : 0.065));
+    og.gain.setValueAtTime(weapon === 'enemy' ? 0.04 : weapon === 'awm' ? 0.22 : 0.14, now);
+    og.gain.exponentialRampToValueAtTime(0.001, now + (weapon === 'awm' ? 0.2 : 0.07));
     osc.connect(og);
     og.connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.075);
+    osc.stop(now + (weapon === 'awm' ? 0.21 : 0.075));
   }
 
   public playReload(): void {
@@ -273,5 +283,59 @@ export class TacticalAudio {
       osc.start(t);
       osc.stop(t + 0.37);
     });
+  }
+
+  public playKill(): void {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [1320, 1760].forEach((f, i) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      const t = now + i * 0.04;
+      osc.frequency.setValueAtTime(f, t);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.72, t + 0.12);
+      g.gain.setValueAtTime(0.14, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.14);
+    });
+  }
+
+  public playSearchTick(): void {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(760, now);
+    osc.frequency.exponentialRampToValueAtTime(1040, now + 0.045);
+    g.gain.setValueAtTime(0.055, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.06);
+  }
+
+  public playScopeToggle(zoomIn: boolean): void {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(zoomIn ? 420 : 620, now);
+    osc.frequency.exponentialRampToValueAtTime(zoomIn ? 680 : 380, now + 0.055);
+    g.gain.setValueAtTime(0.04, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.07);
   }
 }

@@ -1,4 +1,4 @@
-export type WeaponId = 'car15' | 'mp5' | 'akm' | 'm250';
+export type WeaponId = 'k437' | 'awm' | 'car15' | 'mp5' | 'akm' | 'm250';
 export type ArmorId = 'vest1' | 'vest3' | 'vest5';
 export type OperatorId = 'dwolf' | 'vyron' | 'stinger' | 'luna';
 export type MapId = 'dam' | 'space';
@@ -28,7 +28,7 @@ export const OPERATORS: OperatorDef[] = [
     skillName: '动力外骨骼 + 三联手炮',
     skillCooldown: 14,
     passiveName: '战术滑铲 (疾跑按 C)',
-    description: '按 [Q] 启动外骨骼极速突进并发射高爆手炮轰碎掩体敌群，疾跑按 [C] 可低姿滑铲！',
+    description: '按 [X] 启动外骨骼极速突进并发射高爆手炮轰碎掩体敌群，疾跑按 [C] 可低姿滑铲！',
   },
   {
     id: 'vyron',
@@ -40,7 +40,7 @@ export const OPERATORS: OperatorDef[] = [
     skillName: '动能喷气跃迁',
     skillCooldown: 9,
     passiveName: '动能加速落地无伤',
-    description: '按 [Q] 向前上方喷气爆发跃迁，轻松翻越集装箱、极速转点与高空偷袭！',
+    description: '按 [X] 向前上方喷气爆发跃迁，轻松翻越集装箱、极速转点与拉枪偷袭！',
   },
   {
     id: 'stinger',
@@ -52,7 +52,7 @@ export const OPERATORS: OperatorDef[] = [
     skillName: '激素枪 + 蜂巢治疗烟',
     skillCooldown: 15,
     passiveName: '单排摸金续航之王',
-    description: '按 [Q] 释放绿色治疗烟雾并瞬间持续回复 75 HP，省药容错超高，单排摸大红首选！',
+    description: '按 [X] 释放绿色治疗烟雾并持续回复 75 HP，省药容错超高，摸大红首选！',
   },
   {
     id: 'luna',
@@ -64,7 +64,7 @@ export const OPERATORS: OperatorDef[] = [
     skillName: '侦察脉冲箭',
     skillCooldown: 13,
     passiveName: '全图透视防老六',
-    description: '按 [Q] 发射探测脉冲，10 秒内 3D 透视高亮全图敌兵、Boss 赛伊德与金色保险箱位置！',
+    description: '按 [X] 发射探测脉冲，10 秒内 3D 透视高亮全图敌兵、Boss 与金色保险箱！',
   },
 ];
 
@@ -75,15 +75,24 @@ export function getOperatorDef(id: OperatorId): OperatorDef {
 export interface WeaponDef {
   id: WeaponId;
   name: string;
+  shortName: string;
   tag: string;
+  caliber: string;
+  ammoTier: string;
+  ammoTierColor: string;
   price: number;
   damage: number;
   fireInterval: number; // seconds
   magSize: number;
+  reserveAmmo: number;
   reloadTime: number;
   spread: number; // radians
   bulletSpeed: number;
   penetration: number; // 0..1 armor bypass
+  scopeZoom: string;
+  isSniper?: boolean;
+  weight: number;
+  slotType: 'primary' | 'sniper';
   color: string;
   description: string;
 }
@@ -91,9 +100,11 @@ export interface WeaponDef {
 export interface ArmorDef {
   id: ArmorId;
   name: string;
+  helmetName: string;
   tier: number;
   price: number;
   maxArmor: number;
+  maxHelmet: number;
   damageReduction: number; // portion absorbed by armor
   description: string;
 }
@@ -104,6 +115,9 @@ export interface LootItemDef {
   icon: string;
   rarity: LootRarity;
   value: number;
+  gridW: number;
+  gridH: number;
+  weight: number;
 }
 
 export interface RectWall {
@@ -117,7 +131,7 @@ export interface RectWall {
 export interface LootBoxSpec {
   x: number;
   y: number;
-  kind: 'safe' | 'weapon' | 'med' | 'crate';
+  kind: 'safe' | 'weapon' | 'med' | 'crate' | 'deathbox';
   label: string;
 }
 
@@ -139,7 +153,7 @@ export interface MapDef {
   gridColor: string;
   wallColor: string;
   wallTopColor: string;
-  lootTierBonus: number; // increases gold/red odds
+  lootTierBonus: number;
   enemyCount: number;
   bossName: string;
   bossPos: { x: number; y: number };
@@ -164,62 +178,141 @@ export const RARITY_STYLE: Record<
 
 export const WEAPONS: WeaponDef[] = [
   {
+    id: 'k437',
+    name: 'K437 突击步枪',
+    shortName: 'K437',
+    tag: '版本T0 · 默认配枪',
+    caliber: '.300 BLK',
+    ammoTier: 'V 金弹',
+    ammoTierColor: '#f59e0b',
+    price: 0,
+    damage: 29,
+    fireInterval: 0.095,
+    magSize: 45,
+    reserveAmmo: 135,
+    reloadTime: 1.5,
+    spread: 0.032,
+    bulletSpeed: 1020,
+    penetration: 0.58,
+    scopeZoom: '1X',
+    weight: 4.2,
+    slotType: 'primary',
+    color: '#2dd4bf',
+    description: '航天基地顶级满改 .300 BLK 步枪，配消音器、PEQ 激光与全息瞄具。',
+  },
+  {
+    id: 'awm',
+    name: 'AWM 狙击步枪',
+    shortName: 'AWM',
+    tag: '2号副槽 · 一击必杀',
+    caliber: '.338 LM',
+    ammoTier: 'AP 红弹',
+    ammoTierColor: '#ef4444',
+    price: 0,
+    damage: 118,
+    fireInterval: 1.15,
+    magSize: 5,
+    reserveAmmo: 20,
+    reloadTime: 2.35,
+    spread: 0.015,
+    bulletSpeed: 1280,
+    penetration: 0.92,
+    scopeZoom: '7.25X',
+    isSniper: true,
+    weight: 6.8,
+    slotType: 'sniper',
+    color: '#facc15',
+    description: '配 7.25X 高倍变焦狙击镜与 .338 AP 穿甲红弹，爆头一发清空首领！按 [2] 切枪。',
+  },
+  {
     id: 'car15',
     name: 'CAR-15 突击步枪',
+    shortName: 'CAR-15',
     tag: '制式均衡',
+    caliber: '5.56x45',
+    ammoTier: 'III 蓝弹',
+    ammoTierColor: '#38bdf8',
     price: 0,
     damage: 24,
-    fireInterval: 0.135,
+    fireInterval: 0.125,
     magSize: 30,
-    reloadTime: 1.55,
-    spread: 0.045,
-    bulletSpeed: 920,
-    penetration: 0.35,
+    reserveAmmo: 120,
+    reloadTime: 1.45,
+    spread: 0.04,
+    bulletSpeed: 940,
+    penetration: 0.4,
+    scopeZoom: '1X',
+    weight: 3.4,
+    slotType: 'primary',
     color: '#fde047',
-    description: '特战干员制式步枪，弹道平稳，适合零号大坝初期摸金发育。',
+    description: '特战干员制式步枪，弹道平稳轻便，适合前期摸金发育。',
   },
   {
     id: 'mp5',
     name: 'MP5 战术冲锋枪',
+    shortName: 'MP5',
     tag: '极速近战',
+    caliber: '9x19',
+    ammoTier: 'IV 紫弹',
+    ammoTierColor: '#c084fc',
     price: 28000,
-    damage: 21,
-    fireInterval: 0.082,
+    damage: 22,
+    fireInterval: 0.078,
     magSize: 40,
-    reloadTime: 1.3,
-    spread: 0.065,
+    reserveAmmo: 160,
+    reloadTime: 1.25,
+    spread: 0.055,
     bulletSpeed: 860,
-    penetration: 0.42,
+    penetration: 0.46,
+    scopeZoom: '1X',
+    weight: 2.9,
+    slotType: 'primary',
     color: '#38bdf8',
     description: '超高射速 + 极快换弹，走廊遭遇战瞬间融化阿萨拉卫兵。',
   },
   {
     id: 'akm',
     name: 'AKM 满改重步枪',
+    shortName: 'AKM',
     tag: '高伤穿甲',
+    caliber: '7.62x39',
+    ammoTier: 'V 金弹',
+    ammoTierColor: '#f59e0b',
     price: 75000,
-    damage: 38,
-    fireInterval: 0.145,
+    damage: 40,
+    fireInterval: 0.135,
     magSize: 30,
-    reloadTime: 1.65,
-    spread: 0.04,
+    reserveAmmo: 120,
+    reloadTime: 1.6,
+    spread: 0.036,
     bulletSpeed: 980,
-    penetration: 0.65,
+    penetration: 0.68,
+    scopeZoom: '1X',
+    weight: 4.6,
+    slotType: 'primary',
     color: '#fb923c',
     description: '7.62mm 高穿甲弹药，三枪放倒重甲突击兵，远近通吃。',
   },
   {
     id: 'm250',
     name: 'M250 通用机枪',
+    shortName: 'M250',
     tag: '火力压制 · 终极',
+    caliber: '6.8x51',
+    ammoTier: 'V 金弹',
+    ammoTierColor: '#f43f5e',
     price: 185000,
-    damage: 34,
-    fireInterval: 0.092,
+    damage: 36,
+    fireInterval: 0.09,
     magSize: 75,
+    reserveAmmo: 225,
     reloadTime: 2.1,
-    spread: 0.036,
-    bulletSpeed: 1060,
-    penetration: 0.82,
+    spread: 0.034,
+    bulletSpeed: 1080,
+    penetration: 0.84,
+    scopeZoom: '1X',
+    weight: 7.4,
+    slotType: 'primary',
     color: '#f43f5e',
     description: '75 发超大弹链 + 顶级 5 级穿甲弹，横扫航天基地与 Boss 小队！',
   },
@@ -228,56 +321,64 @@ export const WEAPONS: WeaponDef[] = [
 export const ARMORS: ArmorDef[] = [
   {
     id: 'vest1',
-    name: '1 级轻型战术甲',
+    name: '战术轻甲 + 侦察头盔',
+    helmetName: '侦察轻盔',
     tier: 1,
     price: 0,
-    maxArmor: 55,
+    maxArmor: 65,
+    maxHelmet: 32,
     damageReduction: 0.45,
-    description: '基础防弹背心，抵挡小口径流弹。',
+    description: '基础防弹背心与轻盔，抵挡小口径流弹。',
   },
   {
     id: 'vest3',
-    name: '3 级特战防弹衣',
+    name: '特里克MAS2.0装甲 + DICH-2重型头盔',
+    helmetName: 'DICH-2重型头盔',
     tier: 3,
     price: 36000,
     maxArmor: 110,
+    maxHelmet: 42,
     damageReduction: 0.65,
-    description: '高强度陶瓷插板，大幅提升核心区对枪容错率。',
+    description: '航天基地高玩标配！高强度陶瓷插板大幅提升核心区对枪容错率。',
   },
   {
     id: 'vest5',
-    name: '5 级泰坦重装护甲',
+    name: '泰坦重装全护甲 + 六级重型头盔',
+    helmetName: '六级重型头盔',
     tier: 5,
     price: 120000,
     maxArmor: 185,
+    maxHelmet: 68,
     damageReduction: 0.8,
-    description: '哈夫克顶级重甲，硬刚 Boss 爆发点射依然稳如泰山！',
+    description: '哈夫克顶级重甲，硬刚德穆兰爆发点射依然稳如泰山！',
   },
 ];
 
 export const LOOT_POOL: LootItemDef[] = [
   // Common
-  { id: 'wire', name: '军用铜导线', icon: '🔌', rarity: 'common', value: 2400 },
-  { id: 'battery', name: '锂电池组', icon: '🔋', rarity: 'common', value: 3200 },
-  { id: 'tape', name: '战术胶带', icon: '🩹', rarity: 'common', value: 1900 },
-  { id: 'dogtag', name: '阿萨拉铭牌', icon: '🏷️', rarity: 'common', value: 4500 },
+  { id: 'wire', name: '军用铜导线', icon: '🔌', rarity: 'common', value: 2400, gridW: 1, gridH: 1, weight: 0.4 },
+  { id: 'battery', name: '锂电池组', icon: '🔋', rarity: 'common', value: 3200, gridW: 1, gridH: 1, weight: 0.6 },
+  { id: 'tape', name: '战术胶带', icon: '🩹', rarity: 'common', value: 1900, gridW: 1, gridH: 1, weight: 0.2 },
+  { id: 'dogtag', name: '阿萨拉铭牌', icon: '🏷️', rarity: 'common', value: 4500, gridW: 1, gridH: 1, weight: 0.1 },
   // Blue
-  { id: 'ssd', name: '加密硬盘', icon: '💾', rarity: 'blue', value: 9800 },
-  { id: 'scope', name: '全息瞄准镜', icon: '🔭', rarity: 'blue', value: 13500 },
-  { id: 'radio', name: '战术加密电台', icon: '📻', rarity: 'blue', value: 15800 },
+  { id: 'ssd', name: '加密硬盘', icon: '💾', rarity: 'blue', value: 9800, gridW: 1, gridH: 1, weight: 0.3 },
+  { id: 'scope', name: '全息瞄准镜', icon: '🔭', rarity: 'blue', value: 13500, gridW: 1, gridH: 1, weight: 0.5 },
+  { id: 'radio', name: '战术加密电台', icon: '📻', rarity: 'blue', value: 15800, gridW: 1, gridH: 2, weight: 1.2 },
+  { id: 'm2boost', name: 'M2肌肉强化剂', icon: '💉', rarity: 'blue', value: 18500, gridW: 1, gridH: 1, weight: 0.2 },
   // Purple
-  { id: 'watch', name: '军官金怀表', icon: '⌚', rarity: 'purple', value: 28000 },
-  { id: 'gpu', name: '军用算力显卡', icon: '🖥️', rarity: 'purple', value: 39000 },
-  { id: 'intel', name: '哈夫克机密档案', icon: '📁', rarity: 'purple', value: 46000 },
+  { id: 'watch', name: '军官金怀表', icon: '⌚', rarity: 'purple', value: 28000, gridW: 1, gridH: 1, weight: 0.2 },
+  { id: 'gpu', name: '军用算力显卡', icon: '🖥️', rarity: 'purple', value: 39000, gridW: 2, gridH: 1, weight: 1.6 },
+  { id: 'intel', name: '哈夫克机密档案', icon: '📁', rarity: 'purple', value: 46000, gridW: 2, gridH: 1, weight: 0.8 },
+  { id: 'ap338', name: '.338 AP弹药箱', icon: '📦', rarity: 'purple', value: 52000, gridW: 1, gridH: 1, weight: 0.9 },
   // Gold
-  { id: 'goldbar', name: '纯金金条', icon: '🪙', rarity: 'gold', value: 78000 },
-  { id: 'champagne', name: '典藏香槟', icon: '🍾', rarity: 'gold', value: 92000 },
-  { id: 'drone_core', name: '无人机主控核', icon: '🛸', rarity: 'gold', value: 115000 },
+  { id: 'goldbar', name: '纯金金条', icon: '🪙', rarity: 'gold', value: 78000, gridW: 1, gridH: 1, weight: 1.5 },
+  { id: 'champagne', name: '典藏香槟', icon: '🍾', rarity: 'gold', value: 92000, gridW: 1, gridH: 2, weight: 1.3 },
+  { id: 'drone_core', name: '无人机主控核', icon: '🛸', rarity: 'gold', value: 115000, gridW: 2, gridH: 1, weight: 1.8 },
   // RED (大红典藏!)
-  { id: 'gazelle', name: '黄金瞪羚', icon: '🦌', rarity: 'red', value: 245000 },
-  { id: 'tear', name: '海洋之泪', icon: '💧', rarity: 'red', value: 320000 },
-  { id: 'heart', name: '非洲之心', icon: '💎', rarity: 'red', value: 480000 },
-  { id: 'ventilator', name: '复苏呼吸机', icon: '🫁', rarity: 'red', value: 390000 },
+  { id: 'gazelle', name: '黄金瞪羚', icon: '🦌', rarity: 'red', value: 245000, gridW: 2, gridH: 2, weight: 3.2 },
+  { id: 'tear', name: '海洋之泪', icon: '💧', rarity: 'red', value: 320000, gridW: 1, gridH: 1, weight: 0.3 },
+  { id: 'heart', name: '非洲之心', icon: '💎', rarity: 'red', value: 480000, gridW: 1, gridH: 1, weight: 0.4 },
+  { id: 'ventilator', name: '复苏呼吸机', icon: '🫁', rarity: 'red', value: 390000, gridW: 2, gridH: 2, weight: 4.1 },
 ];
 
 export function rollLootItem(
@@ -293,9 +394,14 @@ export function rollLootItem(
     else if (r < 0.72) rarity = 'gold';
     else rarity = 'purple';
   } else if (boxKind === 'safe') {
-    if (r < 0.16 + mapBonus * 0.12) rarity = 'red';
-    else if (r < 0.48 + mapBonus * 0.14) rarity = 'gold';
-    else if (r < 0.85) rarity = 'purple';
+    if (r < 0.18 + mapBonus * 0.12) rarity = 'red';
+    else if (r < 0.52 + mapBonus * 0.14) rarity = 'gold';
+    else if (r < 0.86) rarity = 'purple';
+    else rarity = 'blue';
+  } else if (boxKind === 'deathbox') {
+    if (r < 0.08 + mapBonus * 0.07) rarity = 'red';
+    else if (r < 0.3 + mapBonus * 0.1) rarity = 'gold';
+    else if (r < 0.68) rarity = 'purple';
     else rarity = 'blue';
   } else if (boxKind === 'weapon') {
     if (r < 0.05 + mapBonus * 0.05) rarity = 'red';
@@ -304,9 +410,9 @@ export function rollLootItem(
     else if (r < 0.88) rarity = 'blue';
   } else {
     if (r < 0.02 + mapBonus * 0.03) rarity = 'red';
-    else if (r < 0.11 + mapBonus * 0.06) rarity = 'gold';
-    else if (r < 0.34) rarity = 'purple';
-    else if (r < 0.68) rarity = 'blue';
+    else if (r < 0.12 + mapBonus * 0.06) rarity = 'gold';
+    else if (r < 0.36) rarity = 'purple';
+    else if (r < 0.7) rarity = 'blue';
   }
 
   const candidates = LOOT_POOL.filter((item) => item.rarity === rarity);
@@ -315,16 +421,79 @@ export function rollLootItem(
 
 export const MAPS: MapDef[] = [
   {
+    id: 'space',
+    name: '航天基地',
+    subtitle: 'SPACE CITY // HAAVK 核心区离心机室',
+    dangerLabel: '高危 · 爆大红概率大幅提升',
+    width: 1860,
+    height: 1320,
+    floorColor: '#4c545b',
+    gridColor: 'rgba(255, 255, 255, 0.12)',
+    wallColor: '#cbd5e1',
+    wallTopColor: '#94a3b8',
+    lootTierBonus: 1,
+    enemyCount: 15,
+    bossName: '德穆兰 · 哈夫克重装指挥官',
+    bossPos: { x: 930, y: 580 },
+    bossHp: 380,
+    bossArmor: 165,
+    playerSpawn: { x: 180, y: 1120 },
+    walls: [
+      // Central Launch Core (发射中心核心区 / Space Chamber)
+      { x: 690, y: 420, w: 480, h: 28, label: '核心区离心机室' },
+      { x: 690, y: 420, w: 28, h: 300 },
+      { x: 1142, y: 420, w: 28, h: 300 },
+      { x: 690, y: 692, w: 165, h: 28 },
+      { x: 1005, y: 692, w: 165, h: 28 },
+      // North Radar Lab
+      { x: 740, y: 150, w: 380, h: 26, label: '总控数据室' },
+      { x: 740, y: 150, w: 26, h: 150 },
+      { x: 1094, y: 150, w: 26, h: 150 },
+      // West Hangar H4
+      { x: 170, y: 460, w: 260, h: 26, label: 'H4 测试机库' },
+      { x: 170, y: 460, w: 26, h: 260 },
+      { x: 170, y: 694, w: 200, h: 26 },
+      // East Lab
+      { x: 1410, y: 460, w: 260, h: 26, label: '航天发射塔' },
+      { x: 1644, y: 460, w: 26, h: 260 },
+      { x: 1450, y: 694, w: 220, h: 26 },
+      // Tactical Covers (HAAVK olive containers)
+      { x: 470, y: 310, w: 120, h: 36 },
+      { x: 1260, y: 310, w: 120, h: 36 },
+      { x: 480, y: 880, w: 160, h: 38 },
+      { x: 860, y: 940, w: 150, h: 38 },
+      { x: 1240, y: 880, w: 160, h: 38 },
+    ],
+    boxes: [
+      { x: 930, y: 495, kind: 'safe', label: '发射区总裁金库保险箱' },
+      { x: 770, y: 560, kind: 'safe', label: '航天核心保险箱' },
+      { x: 1085, y: 560, kind: 'weapon', label: '哈夫克军械箱' },
+      { x: 930, y: 225, kind: 'safe', label: '总控室机密保险箱' },
+      { x: 270, y: 580, kind: 'safe', label: 'H4机库保险箱' },
+      { x: 350, y: 640, kind: 'med', label: '机库医疗站' },
+      { x: 1545, y: 580, kind: 'safe', label: '离心机室保险箱' },
+      { x: 1480, y: 640, kind: 'weapon', label: '东翼武器箱' },
+      { x: 560, y: 950, kind: 'crate', label: '南坪航空箱' },
+      { x: 930, y: 1020, kind: 'med', label: '战地急救箱' },
+      { x: 1310, y: 950, kind: 'weapon', label: '停机坪武器箱' },
+    ],
+    extracts: [
+      { x: 1680, y: 190, r: 80, name: '飞升者拉闸撤离点' },
+      { x: 1680, y: 1120, r: 80, name: 'H4东岸撤离点' },
+      { x: 180, y: 190, r: 80, name: '西门丢包撤离点' },
+    ],
+  },
+  {
     id: 'dam',
     name: '零号大坝',
     subtitle: 'ZERO DAM // 常规摸金行动',
     dangerLabel: '常规 · 推荐 1~3 级甲',
     width: 1760,
     height: 1240,
-    floorColor: '#1b221e',
-    gridColor: 'rgba(148, 163, 184, 0.07)',
-    wallColor: '#374151',
-    wallTopColor: '#4b5563',
+    floorColor: '#3a423b',
+    gridColor: 'rgba(255, 255, 255, 0.08)',
+    wallColor: '#64748b',
+    wallTopColor: '#94a3b8',
     lootTierBonus: 0,
     enemyCount: 11,
     bossName: '赛伊德 · 行政楼卫队长',
@@ -377,69 +546,6 @@ export const MAPS: MapDef[] = [
       { x: 160, y: 190, r: 78, name: '西北隧洞撤离点' },
     ],
   },
-  {
-    id: 'space',
-    name: '航天基地',
-    subtitle: 'SPACE CITY // 机密高危行动',
-    dangerLabel: '高危 · 爆大红概率大幅提升',
-    width: 1860,
-    height: 1320,
-    floorColor: '#131924',
-    gridColor: 'rgba(56, 189, 248, 0.08)',
-    wallColor: '#1e293b',
-    wallTopColor: '#334155',
-    lootTierBonus: 1,
-    enemyCount: 15,
-    bossName: '德穆兰 · 哈夫克重装指挥官',
-    bossPos: { x: 930, y: 580 },
-    bossHp: 420,
-    bossArmor: 180,
-    playerSpawn: { x: 180, y: 1120 },
-    walls: [
-      // Central Launch Core (发射中心金库)
-      { x: 690, y: 420, w: 480, h: 28, label: '发射中心核心区' },
-      { x: 690, y: 420, w: 28, h: 300 },
-      { x: 1142, y: 420, w: 28, h: 300 },
-      { x: 690, y: 692, w: 165, h: 28 },
-      { x: 1005, y: 692, w: 165, h: 28 },
-      // North Radar Lab
-      { x: 740, y: 150, w: 380, h: 26, label: '总控数据室' },
-      { x: 740, y: 150, w: 26, h: 150 },
-      { x: 1094, y: 150, w: 26, h: 150 },
-      // West Hangar
-      { x: 170, y: 460, w: 260, h: 26, label: '测试机库' },
-      { x: 170, y: 460, w: 26, h: 260 },
-      { x: 170, y: 694, w: 200, h: 26 },
-      // East Lab
-      { x: 1410, y: 460, w: 260, h: 26, label: '离心机室' },
-      { x: 1644, y: 460, w: 26, h: 260 },
-      { x: 1450, y: 694, w: 220, h: 26 },
-      // Tactical Covers
-      { x: 470, y: 310, w: 120, h: 32 },
-      { x: 1260, y: 310, w: 120, h: 32 },
-      { x: 480, y: 880, w: 160, h: 34 },
-      { x: 860, y: 940, w: 150, h: 34 },
-      { x: 1240, y: 880, w: 160, h: 34 },
-    ],
-    boxes: [
-      { x: 930, y: 495, kind: 'safe', label: '发射区总裁金库保险箱' },
-      { x: 770, y: 560, kind: 'safe', label: '航天核心保险箱' },
-      { x: 1085, y: 560, kind: 'weapon', label: '哈夫克军械箱' },
-      { x: 930, y: 225, kind: 'safe', label: '总控室机密保险箱' },
-      { x: 270, y: 580, kind: 'safe', label: '测试机库保险箱' },
-      { x: 350, y: 640, kind: 'med', label: '机库医疗站' },
-      { x: 1545, y: 580, kind: 'safe', label: '离心机室保险箱' },
-      { x: 1480, y: 640, kind: 'weapon', label: '东翼武器箱' },
-      { x: 560, y: 950, kind: 'crate', label: '南坪航空箱' },
-      { x: 930, y: 1020, kind: 'med', label: '战地急救箱' },
-      { x: 1310, y: 950, kind: 'weapon', label: '停机坪武器箱' },
-    ],
-    extracts: [
-      { x: 1680, y: 190, r: 80, name: '飞升者拉闸撤离点' },
-      { x: 1680, y: 1120, r: 80, name: '东岸快艇撤离点' },
-      { x: 180, y: 190, r: 80, name: '西门丢包撤离点' },
-    ],
-  },
 ];
 
 export function getWeaponDef(id: WeaponId): WeaponDef {
@@ -455,7 +561,7 @@ export function getMapDef(id: MapId): MapDef {
 }
 
 // ---- Persistent Stash / Tekniq Alloy Store ----
-const DELTA_STORAGE_KEY = 'delta_ops_extraction_save_v1';
+const DELTA_STORAGE_KEY = 'delta_ops_extraction_save_v2';
 
 export interface DeltaSave {
   money: number; // 哈夫币
@@ -471,13 +577,13 @@ export interface DeltaSave {
 
 function defaultSave(): DeltaSave {
   return {
-    money: 15000,
+    money: 25000,
     selectedOperator: 'dwolf',
-    ownedWeapons: ['car15'],
-    equippedWeapon: 'car15',
+    ownedWeapons: ['k437', 'awm', 'car15'],
+    equippedWeapon: 'k437',
     ownedArmors: ['vest1'],
     equippedArmor: 'vest1',
-    selectedMap: 'dam',
+    selectedMap: 'space',
     totalExtracted: 0,
     redFoundCount: 0,
   };
@@ -493,14 +599,18 @@ export class DeltaStore {
   private load(): DeltaSave {
     const fb = defaultSave();
     try {
-      const raw = localStorage.getItem(DELTA_STORAGE_KEY);
+      const raw =
+        localStorage.getItem(DELTA_STORAGE_KEY) ||
+        localStorage.getItem('delta_ops_extraction_save_v1');
       if (!raw) return fb;
       const p = JSON.parse(raw) as Partial<DeltaSave>;
       const ownedWeapons: WeaponId[] =
         Array.isArray(p.ownedWeapons) && p.ownedWeapons.length > 0
           ? p.ownedWeapons.filter((w): w is WeaponId => WEAPONS.some((d) => d.id === w))
-          : ['car15'];
-      if (!ownedWeapons.includes('car15')) ownedWeapons.unshift('car15');
+          : ['k437', 'awm', 'car15'];
+      for (const base of ['k437', 'awm', 'car15'] as WeaponId[]) {
+        if (!ownedWeapons.includes(base)) ownedWeapons.unshift(base);
+      }
 
       const ownedArmors: ArmorId[] =
         Array.isArray(p.ownedArmors) && p.ownedArmors.length > 0
@@ -513,16 +623,21 @@ export class DeltaStore {
           ? p.selectedOperator
           : 'dwolf';
 
+      const isLegacyV1 = !localStorage.getItem(DELTA_STORAGE_KEY);
+      const equippedCandidate =
+        !isLegacyV1 && p.equippedWeapon && ownedWeapons.includes(p.equippedWeapon) && p.equippedWeapon !== 'awm'
+          ? p.equippedWeapon
+          : 'k437';
+
       return {
         money: Math.max(0, Math.floor(Number(p.money) || 0)),
         selectedOperator,
         ownedWeapons,
-        equippedWeapon:
-          p.equippedWeapon && ownedWeapons.includes(p.equippedWeapon) ? p.equippedWeapon : 'car15',
+        equippedWeapon: equippedCandidate,
         ownedArmors,
         equippedArmor:
           p.equippedArmor && ownedArmors.includes(p.equippedArmor) ? p.equippedArmor : 'vest1',
-        selectedMap: p.selectedMap === 'space' ? 'space' : 'dam',
+        selectedMap: !isLegacyV1 && p.selectedMap === 'dam' ? 'dam' : 'space',
         totalExtracted: Math.max(0, Math.floor(Number(p.totalExtracted) || 0)),
         redFoundCount: Math.max(0, Math.floor(Number(p.redFoundCount) || 0)),
       };
@@ -563,6 +678,7 @@ export class DeltaStore {
   }
 
   public buyOrEquipWeapon(id: WeaponId): boolean {
+    if (id === 'awm') return true; // always in slot 2
     if (this.data.ownedWeapons.includes(id)) {
       this.data.equippedWeapon = id;
       this.save();

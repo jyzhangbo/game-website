@@ -10,8 +10,43 @@
       <div class="viewport">
         <canvas id="delta-canvas"></canvas>
 
+        <!-- Subtle Helmet Visor Corner Vignette -->
+        <div id="visor-vignette" class="visor-vignette"></div>
+
         <!-- Red Damage Vignette -->
         <div id="damage-vignette" class="damage-vignette"></div>
+
+        <!-- World-Projected AI Squad Markers -->
+        <div id="squad-world-markers" class="squad-world-markers hidden"></div>
+
+        <!-- Full-Screen 7.25x AWM Sniper Scope Overlay -->
+        <div id="sniper-scope-overlay" class="sniper-scope hidden">
+          <div class="scope-outer-mask">
+            <div class="scope-ring">
+              <svg viewBox="0 0 400 400" class="scope-reticle-svg">
+                <line x1="0" y1="200" x2="180" y2="200" stroke="#0b0f14" stroke-width="1.6" />
+                <line x1="220" y1="200" x2="400" y2="200" stroke="#0b0f14" stroke-width="1.6" />
+                <line x1="200" y1="0" x2="200" y2="180" stroke="#0b0f14" stroke-width="1.6" />
+                <line x1="200" y1="220" x2="200" y2="400" stroke="#0b0f14" stroke-width="1.6" />
+                <!-- Fine inner stadia hairlines -->
+                <line x1="180" y1="200" x2="220" y2="200" stroke="#0b0f14" stroke-width="0.9" />
+                <line x1="200" y1="180" x2="200" y2="220" stroke="#0b0f14" stroke-width="0.9" />
+                <!-- Mil-dot tick marks -->
+                <line x1="140" y1="194" x2="140" y2="206" stroke="#0b0f14" stroke-width="1.2" />
+                <line x1="160" y1="196" x2="160" y2="204" stroke="#0b0f14" stroke-width="1" />
+                <line x1="240" y1="196" x2="240" y2="204" stroke="#0b0f14" stroke-width="1" />
+                <line x1="260" y1="194" x2="260" y2="206" stroke="#0b0f14" stroke-width="1.2" />
+                <line x1="194" y1="240" x2="206" y2="240" stroke="#0b0f14" stroke-width="1.1" />
+                <line x1="192" y1="265" x2="208" y2="265" stroke="#0b0f14" stroke-width="1.3" />
+                <line x1="194" y1="290" x2="206" y2="290" stroke="#0b0f14" stroke-width="1.1" />
+                <!-- Glowing pink/magenta aiming center dot (reference video AWM!) -->
+                <circle cx="200" cy="200" r="2.6" fill="#ff2a9d" />
+                <circle cx="200" cy="200" r="5" fill="none" stroke="rgba(255,42,157,0.45)" stroke-width="1.2" />
+              </svg>
+              <div id="scope-info" class="scope-info">7.25X · .338 AP · Shift 屏息</div>
+            </div>
+          </div>
+        </div>
 
         <!-- Center FPS Crosshair & Hit Marker -->
         <div id="fps-crosshair" class="fps-crosshair hidden">
@@ -23,18 +58,12 @@
           <div id="hit-marker" class="hit-marker hidden">✕</div>
         </div>
 
-        <!-- Circular Search Progress Bar (Delta Force style!) -->
-        <div id="search-overlay" class="search-overlay hidden">
-          <div class="search-title">🔍 正在搜索 · <span id="search-label">保险箱</span></div>
-          <div class="search-track"><div id="search-fill" class="search-fill"></div></div>
-        </div>
-
-        <!-- Click-to-Resume Pointer Lock Overlay (when user presses ESC during 3D FPS) -->
+        <!-- Pause / Pointer Lock Overlay -->
         <div id="pause-lock-overlay" class="pause-lock hidden">
           <div class="pause-card">
-            <div class="pause-tag">3D 视角已解锁（ESC）</div>
+            <div class="pause-tag">3D 视角已暂停（ESC）</div>
             <h3>点击恢复第一人称瞄准</h3>
-            <p class="muted">鼠标控制 3D 视角 · 左键射击 · 右键全息开镜 · Q 干员技能 · F 搜箱</p>
+            <p class="muted">WASD 移动 · Q/E 左右探头 · 左键射击 · 右键开镜 · 1/2 切枪 · Tab 背包 · X 大招</p>
             <div class="pause-btns">
               <button id="btn-resume-lock" class="deploy-btn">🎯 继续战斗</button>
               <button id="btn-pause-abort" class="steel-btn">撤出返回特勤处</button>
@@ -42,96 +71,246 @@
           </div>
         </div>
 
-        <!-- In-Raid Tactical HUD -->
+        <!-- Authentic Delta Force In-Raid HUD -->
         <div id="hud" class="hud hidden">
-          <div class="hud-top">
-            <div class="hud-panel">
-              <div class="hud-row">
-                <span id="hud-map" class="tag-emerald">零号大坝</span>
-                <span id="hud-timer" class="mono">08:00</span>
-                <span class="mono muted">击杀 <strong id="hud-kills">0</strong></span>
+          <!-- TOP ROW -->
+          <div class="hud-top-row">
+            <!-- Top-Left: Circular Rotating Radar Minimap + Raid Clock + Zone -->
+            <div class="radar-cluster">
+              <div class="circular-minimap">
+                <canvas id="minimap-canvas" width="156" height="156"></canvas>
               </div>
-              <div class="loot-summary">
-                <span>背包价值</span>
-                <strong id="hud-bag-val" class="gold">¥0</strong>
-                <span id="hud-safebox" class="safe-tag">安全箱: 空</span>
+              <div class="radar-meta">
+                <span id="hud-timer" class="radar-clock">08:00</span>
+                <span id="hud-zone" class="radar-zone">航天基地 · 核心区</span>
               </div>
-              <div id="hud-loot-strip" class="loot-strip"></div>
             </div>
 
-            <div class="hud-top-right-col">
-              <div class="hud-top-btns">
+            <!-- Top-Center: Sliding Tactical Compass Bar + Extraction Banner -->
+            <div class="compass-cluster">
+              <div class="compass-bar">
+                <div id="compass-strip" class="compass-strip"></div>
+                <div id="compass-heading" class="compass-heading">[北]</div>
+              </div>
+              <div id="extract-banner" class="extract-banner-df hidden">
+                <span class="ex-df-label">即将撤离</span>
+                <strong id="extract-countdown" class="ex-df-time">00:05</strong>
+                <span id="extract-zone-name" class="ex-df-zone">飞升者拉闸撤离点</span>
+              </div>
+            </div>
+
+            <!-- Top-Right: Telemetry + Kill Feed + Controls -->
+            <div class="telemetry-cluster">
+              <div class="telemetry-line">
+                <span>帧率: <strong id="tel-fps">60</strong></span>
+                <span>延迟: <strong>15毫秒</strong></span>
+                <span>丢包: <strong>0/0</strong></span>
                 <button id="btn-mute" class="tac-icon-btn" title="静音 (M)">🔊</button>
-                <span class="esc-hint">ESC 暂停/返回</span>
               </div>
-              <div class="minimap-frame">
-                <canvas id="minimap-canvas" width="176" height="126"></canvas>
-                <div class="minimap-legend">🟢撤离 🟡保险箱 🔴敌兵</div>
-              </div>
+              <div id="kill-feed" class="kill-feed"></div>
             </div>
           </div>
 
-          <!-- Toast / Kill / Loot notification -->
+          <!-- Center Notifications -->
           <div id="hud-toast" class="hud-toast hidden"></div>
 
-          <!-- Red Collectible Alert Banner -->
           <div id="red-alert" class="red-alert hidden">
             <span class="red-badge">🔴 大红典藏</span>
             <span id="red-alert-text">摸出非洲之心 ¥480,000！快冲向绿烟撤离点！</span>
           </div>
 
-          <!-- Extraction Countdown Banner -->
-          <div id="extract-banner" class="extract-banner hidden">
-            <div class="ex-title">🚁 正在撤离 · <span id="extract-zone-name">东侧撤离点</span></div>
-            <div id="extract-countdown" class="ex-time">5.0s</div>
-            <div class="ex-sub">坚守绿烟撤离圈！警戒周边敌兵靠近</div>
+          <div id="interact-prompt" class="interact-prompt hidden">按 [F] 打开搜索</div>
+
+          <!-- Centered Timed Medkit / Repair Bar -->
+          <div id="action-bar" class="action-bar hidden">
+            <div class="action-bar-head">
+              <span id="action-bar-label">战地医疗箱</span>
+              <span id="action-bar-time">1.8s</span>
+              <span class="action-cancel">[右键] 取消</span>
+            </div>
+            <div class="action-track"><div id="action-fill" class="action-fill"></div></div>
           </div>
 
-          <!-- Interact Prompt -->
-          <div id="interact-prompt" class="interact-prompt hidden">按 [F] 搜索保险箱</div>
+          <!-- BOTTOM ROW -->
+          <div class="hud-bottom-row">
+            <!-- Bottom-Left: 3-Man Squad Stack + Player Vitals + Limb Silhouette -->
+            <div class="squad-stack">
+              <div id="squad-list" class="squad-allies"></div>
 
-          <div class="hud-bottom">
-            <div class="vitals-box">
-              <div class="bar-line">
-                <span class="bar-lbl">HP</span>
-                <div class="bar-track"><div id="bar-hp" class="bar-fill hp"></div></div>
-                <span id="val-hp" class="bar-num">100</span>
+              <div class="player-status-card">
+                <div id="hud-op-avatar" class="op-avatar">🐺</div>
+                <div class="player-vitals-col">
+                  <div class="pv-top">
+                    <span class="sq-num self">1</span>
+                    <span id="hud-hp-text" class="pv-hp">100/100</span>
+                    <span id="hud-bag-val" class="pv-val">¥0</span>
+                  </div>
+                  <div class="pv-bar hp"><div id="bar-hp" class="pv-fill hp"></div></div>
+                  <div class="pv-sub-bars">
+                    <div class="pv-mini" title="防弹衣耐久">
+                      <span class="mini-lbl">甲</span>
+                      <div class="pv-bar arm"><div id="bar-armor" class="pv-fill arm"></div></div>
+                    </div>
+                    <div class="pv-mini" title="头盔耐久">
+                      <span class="mini-lbl">盔</span>
+                      <div class="pv-bar helm"><div id="bar-helmet" class="pv-fill helm"></div></div>
+                    </div>
+                  </div>
+                  <div class="pv-bar sta"><div id="bar-sta" class="pv-fill sta"></div></div>
+                </div>
+                <!-- Compact Body/Limb Silhouette SVG -->
+                <svg class="body-silhouette" viewBox="0 0 36 62">
+                  <circle cx="18" cy="8" r="5" fill="#94a3b8" id="limb-head" />
+                  <rect x="11" y="15" width="14" height="20" rx="3" fill="#cbd5e1" id="limb-torso" />
+                  <rect x="5" y="16" width="4.5" height="19" rx="2" fill="#94a3b8" />
+                  <rect x="26.5" y="16" width="4.5" height="19" rx="2" fill="#94a3b8" />
+                  <rect x="11.5" y="37" width="5.2" height="22" rx="2" fill="#94a3b8" />
+                  <rect x="19.3" y="37" width="5.2" height="22" rx="2" fill="#94a3b8" />
+                </svg>
               </div>
-              <div class="bar-line">
-                <span class="bar-lbl">ARM</span>
-                <div class="bar-track"><div id="bar-armor" class="bar-fill arm"></div></div>
-                <span id="val-armor" class="bar-num">55</span>
-              </div>
-              <div class="bar-line">
-                <span class="bar-lbl">STA</span>
-                <div class="bar-track thin"><div id="bar-sta" class="bar-fill sta"></div></div>
-                <span id="val-sta" class="bar-num">100</span>
+              <div class="bl-hints">
+                <span><kbd>F1</kbd> <span id="hud-op-name">红狼</span></span>
+                <span><kbd>Tab</kbd> 背包</span>
+                <span><kbd>Q/E</kbd> 探头</span>
+                <span><kbd>F</kbd> 搜包</span>
               </div>
             </div>
 
-            <!-- Operator Skill Center Slot ([Q]) -->
-            <div class="skill-hud-box">
-              <div class="skill-key"><kbd>Q</kbd> <span id="hud-op-icon">🐺</span> <span id="hud-op-name">红狼</span></div>
-              <div id="hud-skill-name" class="skill-name">动力外骨骼 + 三联手炮</div>
-              <div id="hud-skill-status" class="skill-status ready">就绪 READY</div>
+            <!-- Bottom-Center: Quick-Use Consumables Strip -->
+            <div class="quick-med-strip">
+              <div class="qm-slot"><span class="qm-key">4</span><span class="qm-ico">🧰</span><strong id="cnt-med">3</strong></div>
+              <div class="qm-slot"><span class="qm-key">5</span><span class="qm-ico">🛡️</span><strong id="cnt-plate">2</strong></div>
+              <div class="qm-slot"><span class="qm-key">G</span><span class="qm-ico">💣</span><strong id="cnt-nade">3</strong></div>
+              <div class="qm-slot info"><span class="qm-key">K</span><span class="qm-ico">☠</span><strong id="hud-kills">0</strong></div>
             </div>
 
-            <div class="tactical-right">
-              <div class="gadgets-row">
-                <span class="gadget-pill"><kbd>右键</kbd> 开镜</span>
-                <span class="gadget-pill"><kbd>G</kbd> 💥 <strong id="cnt-nade">3</strong></span>
-                <span class="gadget-pill"><kbd>H</kbd> 💉 <strong id="cnt-med">3</strong></span>
-                <span class="gadget-pill"><kbd>V</kbd> 🛡️ <strong id="cnt-plate">2</strong></span>
-              </div>
-              <div class="ammo-box">
-                <span id="hud-weapon" class="weapon-lbl">CAR-15 突击步枪</span>
-                <div class="ammo-readout">
-                  <strong id="hud-ammo">30</strong>
-                  <span id="hud-mag">/ 30</span>
-                  <span id="hud-reloading" class="reload-tag hidden">换弹中</span>
+            <!-- Bottom-Right: Delta Force Abilities + Dual Weapon Silhouette Dock -->
+            <div class="weapon-dock">
+              <div class="ability-tiles">
+                <div id="skill-tile" class="ab-tile ready">
+                  <span class="ab-key">X</span>
+                  <span id="hud-op-icon" class="ab-ico">🐺</span>
+                  <span id="hud-skill-status" class="ab-cd">就绪</span>
+                </div>
+                <div class="ab-tile mini">
+                  <span class="ab-key">Q/E</span>
+                  <span class="ab-ico">⇄</span>
+                  <span id="lean-status" class="ab-cd">中立</span>
+                </div>
+                <div class="ab-tile mini">
+                  <span class="ab-key">G</span>
+                  <span class="ab-ico">💥</span>
+                  <span id="ab-nade-cnt" class="ab-cd">3</span>
                 </div>
               </div>
+
+              <div class="weapon-panel">
+                <div class="ammo-row">
+                  <span id="hud-scope-badge" class="scope-badge">1X</span>
+                  <span id="hud-ammo-tier" class="tier-badge">V 金弹</span>
+                  <strong id="hud-ammo" class="ammo-cur">045</strong>
+                  <span class="ammo-sep">/</span>
+                  <span id="hud-reserve" class="ammo-res">135</span>
+                  <span id="hud-reloading" class="reload-tag hidden">换弹</span>
+                </div>
+
+                <!-- Dual Weapon Slots with White Line-Art Silhouettes -->
+                <div class="weapon-slots-row">
+                  <div id="wslot-0" class="wslot active">
+                    <span class="wslot-num">1</span>
+                    <svg class="wslot-svg" viewBox="0 0 110 30">
+                      <path d="M8 14 L22 14 L28 10 L76 10 L82 12 L106 12 L106 15 L82 15 L78 17 L64 17 L62 27 L55 27 L57 17 L40 17 L34 25 L28 24 L31 17 L20 17 L8 22 Z" fill="currentColor"/>
+                    </svg>
+                    <span id="wslot-name-0" class="wslot-name">K437</span>
+                  </div>
+                  <div id="wslot-1" class="wslot">
+                    <span class="wslot-num">2</span>
+                    <svg class="wslot-svg" viewBox="0 0 110 30">
+                      <path d="M4 15 L22 13 L42 13 L46 8 L66 8 L68 13 L108 13 L108 15.5 L64 15.5 L62 22 L56 22 L56 16 L36 16 L24 21 L4 21 Z" fill="currentColor"/>
+                    </svg>
+                    <span id="wslot-name-1" class="wslot-name">AWM</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="right-edge-hints">
+                <span>背包 <kbd>Tab</kbd></span>
+                <span>切枪 <kbd>1/2</kbd></span>
+                <span>开镜 <kbd>右键</kbd></span>
+                <span>换弹 <kbd>R</kbd></span>
+              </div>
             </div>
+          </div>
+        </div>
+
+        <!-- TAB / F Tactical Grid Inventory & Split Container Looting Overlay -->
+        <div id="inventory-overlay" class="inv-overlay hidden">
+          <div class="inv-topbar">
+            <div class="inv-tabs">
+              <span class="inv-tab active">角色 · 战备背包</span>
+              <span id="inv-mode-tag" class="inv-mode-tag">TAB 整备中</span>
+            </div>
+            <div class="inv-top-right">
+              <span>剩余撤离时间</span>
+              <strong id="inv-timer">08:00</strong>
+            </div>
+          </div>
+
+          <div class="inv-body">
+            <!-- Left Column: Equipped Loadout -->
+            <div class="inv-col gear-col">
+              <div class="inv-sec-title">已装备战备</div>
+              <div class="gear-card">
+                <div class="gear-lbl">头盔</div>
+                <div class="gear-val" id="inv-helmet-name">DICH-2重型头盔</div>
+                <div class="gear-sub" id="inv-helmet-dur">32 / 32</div>
+              </div>
+              <div class="gear-card">
+                <div class="gear-lbl">防弹衣</div>
+                <div class="gear-val" id="inv-armor-name">战术轻甲</div>
+                <div class="gear-sub" id="inv-armor-dur">65 / 65</div>
+              </div>
+              <div class="gear-card">
+                <div class="gear-lbl">1号主武器</div>
+                <div class="gear-val" id="inv-w1-name">K437 突击步枪</div>
+                <div class="gear-sub" id="inv-w1-sub">.300 BLK · 45/135</div>
+              </div>
+              <div class="gear-card">
+                <div class="gear-lbl">2号副武器</div>
+                <div class="gear-val" id="inv-w2-name">AWM 狙击步枪</div>
+                <div class="gear-sub" id="inv-w2-sub">.338 LM · 5/20</div>
+              </div>
+              <div class="inv-weight-bar">
+                <span>负重 <strong id="inv-weight">18.2</strong> / 108 千克</span>
+                <span>总价值 <strong id="inv-total-val" class="gold">¥0</strong></span>
+              </div>
+            </div>
+
+            <!-- Center Column: Backpack Grid & Cyan-Trimmed Safebox -->
+            <div class="inv-col bag-col">
+              <div class="inv-sec-title">战术背包（点击物品移入 / 移出安全箱）</div>
+              <div id="inv-bag-grid" class="inv-grid"></div>
+
+              <div class="inv-sec-title safe-title">
+                <span>🔒 保险安全箱（阵亡保底带出）</span>
+                <span id="inv-safe-cap">0 / 6 格</span>
+              </div>
+              <div id="inv-safe-grid" class="inv-grid safe-grid"></div>
+            </div>
+
+            <!-- Right Column: Container / Deathbox Looting (Magnifying-Glass Reveal!) -->
+            <div id="inv-loot-col" class="inv-col loot-col hidden">
+              <div class="inv-sec-title loot-head">
+                <span id="inv-loot-title">🔍 容器搜索</span>
+                <button id="btn-take-all" class="take-all-btn">⚡ 一键拾取</button>
+              </div>
+              <div id="inv-loot-grid" class="inv-grid loot-grid"></div>
+              <p class="loot-tip">提示：未鉴定物资会自动逐格放大镜搜索，点击已鉴定物资立即拾取！</p>
+            </div>
+          </div>
+
+          <div class="inv-footer">
+            <button id="btn-close-inv" class="steel-btn">关闭返回战斗 (Tab / Esc)</button>
           </div>
         </div>
 
@@ -143,53 +322,50 @@
                 <a class="home-link" href="/" title="返回游戏大厅">🏠</a>
                 <div>
                   <h1>三角洲行动 3D：烽火地带</h1>
-                  <div class="lobby-sub">DELTA FORCE 3D // 第一人称 3D 战术搜打撤 · 特勤处</div>
+                  <div class="lobby-sub">DELTA FORCE 3D // 航天基地 HAAVK · K437 + AWM 双枪战术搜打撤</div>
                 </div>
               </div>
               <div class="lobby-wallet">
-                <div class="wallet-chip">哈夫币 <strong id="lobby-money">¥15,000</strong></div>
+                <div class="wallet-chip">哈夫币 <strong id="lobby-money">¥25,000</strong></div>
                 <div class="stat-chip">成功撤离 <strong id="lobby-extracts">0</strong></div>
                 <div class="stat-chip red">摸出大红 <strong id="lobby-reds">0</strong></div>
               </div>
             </header>
 
-            <!-- 4 Classic Delta Force Operators -->
             <div>
-              <div class="col-title">1. 选择特战干员（按 [Q] 释放专属技能）</div>
+              <div class="col-title">1. 选择特战干员（按 [X] 释放专属技能，[Q/E] 左右探头）</div>
               <div id="operator-list" class="operator-grid"></div>
             </div>
 
             <div class="lobby-grid">
-              <!-- Left: Map Select + 3D Controls -->
               <section class="lobby-col">
                 <div class="col-title">2. 选择 3D 战区地图</div>
                 <div id="map-list" class="card-stack"></div>
 
                 <div class="briefing-card">
-                  <div class="brief-title">3D 第一人称操作速查</div>
+                  <div class="brief-title">3D 第一人称拟真操作速查</div>
                   <div class="brief-grid">
-                    <span><kbd>WASD</kbd> 移动 · <kbd>Shift</kbd> 疾跑 · <kbd>Space</kbd> 跳跃</span>
-                    <span><kbd>左键</kbd> 射击(爆头2.2倍) · <kbd>右键</kbd> 全息开镜</span>
-                    <span><kbd>Q</kbd> 干员主动技能 · <kbd>C</kbd> 红狼滑铲 · <kbd>R</kbd> 换弹</span>
-                    <span><kbd>F</kbd> 搜保险箱 · <kbd>G</kbd> 破片手雷 · <kbd>H</kbd> 医疗 · <kbd>V</kbd> 修甲</span>
+                    <span><kbd>WASD</kbd> 移动 · <kbd>Shift</kbd> 疾跑/屏息 · <kbd>Q/E</kbd> 左右探头</span>
+                    <span><kbd>1</kbd> 主枪 K437 · <kbd>2</kbd> AWM 狙击(右键 7.25X 开镜)</span>
+                    <span><kbd>X</kbd> 干员技能 · <kbd>C</kbd> 滑铲 · <kbd>R</kbd> 换弹 · <kbd>G</kbd> 手雷</span>
+                    <span><kbd>F</kbd> 搜箱/舔包 · <kbd>Tab</kbd> 格子背包与安全箱 · <kbd>4/5</kbd> 医疗/修甲</span>
                   </div>
                 </div>
               </section>
 
-              <!-- Right: Armory (Weapons & Armor) -->
               <section class="lobby-col">
-                <div class="col-title">3. 特勤处军械库（3D 枪械 & 防弹衣）</div>
+                <div class="col-title">3. 特勤处军械库（默认配枪 K437 + 副槽 AWM）</div>
                 <div id="weapon-list" class="shop-grid"></div>
-                <div class="col-title mt">防弹护甲</div>
+                <div class="col-title mt">护甲与头盔</div>
                 <div id="armor-list" class="shop-grid cols-3"></div>
               </section>
             </div>
 
             <footer class="lobby-footer">
               <div class="deploy-hint">
-                💡 抬头寻找<strong>冲天绿色烟柱</strong>即为撤离点！阵亡时最贵 <strong>1 件战利品</strong>自动入<strong>安全箱</strong>保底带出。
+                💡 2 名 AI 队友随行掩护！击毙敌兵掉落<strong>战利品盒</strong>，按 <kbd>F</kbd> 放大镜搜包、<kbd>Tab</kbd> 将大红锁入<strong>安全箱</strong>！
               </div>
-              <button id="btn-deploy" class="deploy-btn">🎯 部署进入 3D 烽火地带</button>
+              <button id="btn-deploy" class="deploy-btn">🎯 部署进入航天基地</button>
             </footer>
           </div>
         </div>
@@ -219,8 +395,8 @@
             <div id="res-loot-list" class="res-loot-list"></div>
 
             <div class="res-actions">
-              <button id="btn-again" class="deploy-btn">🎯 再次部署 3D 行动</button>
-              <button id="btn-back-lobby" class="steel-btn">返回特勤处换干员/买枪</button>
+              <button id="btn-again" class="deploy-btn">🎯 再次部署行动</button>
+              <button id="btn-back-lobby" class="steel-btn">返回特勤处整备</button>
             </div>
           </div>
         </div>

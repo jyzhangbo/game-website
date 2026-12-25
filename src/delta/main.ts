@@ -9,47 +9,88 @@ const lobbyEl = document.getElementById('screen-lobby') as HTMLDivElement;
 const resultEl = document.getElementById('screen-result') as HTMLDivElement;
 const pauseLockEl = document.getElementById('pause-lock-overlay') as HTMLDivElement;
 const damageVignette = document.getElementById('damage-vignette') as HTMLDivElement;
+const sniperScopeEl = document.getElementById('sniper-scope-overlay') as HTMLDivElement;
+const scopeInfoEl = document.getElementById('scope-info') as HTMLDivElement;
+const squadMarkersEl = document.getElementById('squad-world-markers') as HTMLDivElement;
 
 const fpsCrosshair = document.getElementById('fps-crosshair') as HTMLDivElement;
 const hitMarkerEl = document.getElementById('hit-marker') as HTMLDivElement;
-const searchOverlay = document.getElementById('search-overlay') as HTMLDivElement;
-const searchLabel = document.getElementById('search-label') as HTMLSpanElement;
-const searchFill = document.getElementById('search-fill') as HTMLDivElement;
 
-const hudMap = document.getElementById('hud-map') as HTMLSpanElement;
 const hudTimer = document.getElementById('hud-timer') as HTMLSpanElement;
-const hudKills = document.getElementById('hud-kills') as HTMLElement;
-const hudBagVal = document.getElementById('hud-bag-val') as HTMLElement;
-const hudSafebox = document.getElementById('hud-safebox') as HTMLSpanElement;
-const hudLootStrip = document.getElementById('hud-loot-strip') as HTMLDivElement;
+const hudZone = document.getElementById('hud-zone') as HTMLSpanElement;
+const compassStrip = document.getElementById('compass-strip') as HTMLDivElement;
+const compassHeading = document.getElementById('compass-heading') as HTMLDivElement;
+const extractBanner = document.getElementById('extract-banner') as HTMLDivElement;
+const extractZoneName = document.getElementById('extract-zone-name') as HTMLSpanElement;
+const extractCountdown = document.getElementById('extract-countdown') as HTMLElement;
+const telFps = document.getElementById('tel-fps') as HTMLElement;
+const killFeedEl = document.getElementById('kill-feed') as HTMLDivElement;
+
 const hudToast = document.getElementById('hud-toast') as HTMLDivElement;
 const redAlert = document.getElementById('red-alert') as HTMLDivElement;
 const redAlertText = document.getElementById('red-alert-text') as HTMLSpanElement;
-const extractBanner = document.getElementById('extract-banner') as HTMLDivElement;
-const extractZoneName = document.getElementById('extract-zone-name') as HTMLSpanElement;
-const extractCountdown = document.getElementById('extract-countdown') as HTMLDivElement;
 const interactPrompt = document.getElementById('interact-prompt') as HTMLDivElement;
 
-const barHp = document.getElementById('bar-hp') as HTMLDivElement;
-const valHp = document.getElementById('val-hp') as HTMLSpanElement;
-const barArmor = document.getElementById('bar-armor') as HTMLDivElement;
-const valArmor = document.getElementById('val-armor') as HTMLSpanElement;
-const barSta = document.getElementById('bar-sta') as HTMLDivElement;
-const valSta = document.getElementById('val-sta') as HTMLSpanElement;
+const actionBar = document.getElementById('action-bar') as HTMLDivElement;
+const actionBarLabel = document.getElementById('action-bar-label') as HTMLSpanElement;
+const actionBarTime = document.getElementById('action-bar-time') as HTMLSpanElement;
+const actionFill = document.getElementById('action-fill') as HTMLDivElement;
 
-const hudOpIcon = document.getElementById('hud-op-icon') as HTMLSpanElement;
+const squadListEl = document.getElementById('squad-list') as HTMLDivElement;
+const hudOpAvatar = document.getElementById('hud-op-avatar') as HTMLDivElement;
 const hudOpName = document.getElementById('hud-op-name') as HTMLSpanElement;
-const hudSkillName = document.getElementById('hud-skill-name') as HTMLDivElement;
-const hudSkillStatus = document.getElementById('hud-skill-status') as HTMLDivElement;
+const hudHpText = document.getElementById('hud-hp-text') as HTMLSpanElement;
+const hudBagVal = document.getElementById('hud-bag-val') as HTMLSpanElement;
+const barHp = document.getElementById('bar-hp') as HTMLDivElement;
+const barArmor = document.getElementById('bar-armor') as HTMLDivElement;
+const barHelmet = document.getElementById('bar-helmet') as HTMLDivElement;
+const barSta = document.getElementById('bar-sta') as HTMLDivElement;
 
-const cntNade = document.getElementById('cnt-nade') as HTMLElement;
 const cntMed = document.getElementById('cnt-med') as HTMLElement;
 const cntPlate = document.getElementById('cnt-plate') as HTMLElement;
-const hudWeapon = document.getElementById('hud-weapon') as HTMLSpanElement;
-const hudAmmo = document.getElementById('hud-ammo') as HTMLElement;
-const hudMag = document.getElementById('hud-mag') as HTMLSpanElement;
-const hudReloading = document.getElementById('hud-reloading') as HTMLSpanElement;
+const cntNade = document.getElementById('cnt-nade') as HTMLElement;
+const hudKills = document.getElementById('hud-kills') as HTMLElement;
 
+const skillTile = document.getElementById('skill-tile') as HTMLDivElement;
+const hudOpIcon = document.getElementById('hud-op-icon') as HTMLSpanElement;
+const hudSkillStatus = document.getElementById('hud-skill-status') as HTMLSpanElement;
+const leanStatus = document.getElementById('lean-status') as HTMLSpanElement;
+const abNadeCnt = document.getElementById('ab-nade-cnt') as HTMLSpanElement;
+
+const hudScopeBadge = document.getElementById('hud-scope-badge') as HTMLSpanElement;
+const hudAmmoTier = document.getElementById('hud-ammo-tier') as HTMLSpanElement;
+const hudAmmo = document.getElementById('hud-ammo') as HTMLElement;
+const hudReserve = document.getElementById('hud-reserve') as HTMLSpanElement;
+const hudReloading = document.getElementById('hud-reloading') as HTMLSpanElement;
+const wslot0 = document.getElementById('wslot-0') as HTMLDivElement;
+const wslot1 = document.getElementById('wslot-1') as HTMLDivElement;
+const wslotName0 = document.getElementById('wslot-name-0') as HTMLSpanElement;
+const wslotName1 = document.getElementById('wslot-name-1') as HTMLSpanElement;
+
+// Inventory overlay elements
+const invOverlay = document.getElementById('inventory-overlay') as HTMLDivElement;
+const invModeTag = document.getElementById('inv-mode-tag') as HTMLSpanElement;
+const invTimer = document.getElementById('inv-timer') as HTMLElement;
+const invHelmetName = document.getElementById('inv-helmet-name') as HTMLDivElement;
+const invHelmetDur = document.getElementById('inv-helmet-dur') as HTMLDivElement;
+const invArmorName = document.getElementById('inv-armor-name') as HTMLDivElement;
+const invArmorDur = document.getElementById('inv-armor-dur') as HTMLDivElement;
+const invW1Name = document.getElementById('inv-w1-name') as HTMLDivElement;
+const invW1Sub = document.getElementById('inv-w1-sub') as HTMLDivElement;
+const invW2Name = document.getElementById('inv-w2-name') as HTMLDivElement;
+const invW2Sub = document.getElementById('inv-w2-sub') as HTMLDivElement;
+const invWeight = document.getElementById('inv-weight') as HTMLElement;
+const invTotalVal = document.getElementById('inv-total-val') as HTMLElement;
+const invBagGrid = document.getElementById('inv-bag-grid') as HTMLDivElement;
+const invSafeGrid = document.getElementById('inv-safe-grid') as HTMLDivElement;
+const invSafeCap = document.getElementById('inv-safe-cap') as HTMLSpanElement;
+const invLootCol = document.getElementById('inv-loot-col') as HTMLDivElement;
+const invLootTitle = document.getElementById('inv-loot-title') as HTMLSpanElement;
+const invLootGrid = document.getElementById('inv-loot-grid') as HTMLDivElement;
+const btnTakeAll = document.getElementById('btn-take-all') as HTMLButtonElement;
+const btnCloseInv = document.getElementById('btn-close-inv') as HTMLButtonElement;
+
+// Lobby & Result elements
 const lobbyMoney = document.getElementById('lobby-money') as HTMLElement;
 const lobbyExtracts = document.getElementById('lobby-extracts') as HTMLElement;
 const lobbyReds = document.getElementById('lobby-reds') as HTMLElement;
@@ -73,8 +114,25 @@ const btnAgain = document.getElementById('btn-again') as HTMLButtonElement;
 const btnBackLobby = document.getElementById('btn-back-lobby') as HTMLButtonElement;
 const btnMute = document.getElementById('btn-mute') as HTMLButtonElement;
 
-let lastLootCount = -1;
-let lastResultState = '';
+// Build repeating compass ticks once (0..720 degrees seamless wrapping)
+const COMPASS_LABELS = new Map<number, string>([
+  [0, '北'],
+  [45, '东北'],
+  [90, '东'],
+  [135, '东南'],
+  [180, '南'],
+  [225, '西南'],
+  [270, '西'],
+  [315, '西北'],
+]);
+const tickPx = 56; // per 15 deg
+const stripParts: string[] = [];
+for (let deg = -180; deg <= 540; deg += 15) {
+  const norm = ((deg % 360) + 360) % 360;
+  const label = COMPASS_LABELS.get(norm) ?? String(norm);
+  stripParts.push(`<span class="compass-tick">${label}</span>`);
+}
+compassStrip.innerHTML = stripParts.join('');
 
 function formatTime(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -82,11 +140,31 @@ function formatTime(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+function cardinalLabel(deg: number): string {
+  const rounded = Math.round(deg) % 360;
+  if (rounded >= 345 || rounded < 15) return '[北]';
+  if (rounded >= 75 && rounded < 105) return '[东]';
+  if (rounded >= 165 && rounded < 195) return '[南]';
+  if (rounded >= 255 && rounded < 285) return '[西]';
+  return `[${rounded}]`;
+}
+
+let lastResultState = '';
+let lastInvSignature = '';
+
 const game = new DeltaGame3D(canvas, minimapCanvas, (snap: DeltaHudSnapshot) => {
   const playing = snap.state === 'playing';
+  const invOpen = playing && snap.inventoryMode !== 'none';
+
   hudEl.classList.toggle('hidden', !playing);
-  fpsCrosshair.classList.toggle('hidden', !playing || !snap.pointerLocked);
-  pauseLockEl.classList.toggle('hidden', !playing || snap.pointerLocked);
+  invOverlay.classList.toggle('hidden', !invOpen);
+  squadMarkersEl.classList.toggle('hidden', !playing || invOpen || snap.sniperScopeActive);
+  sniperScopeEl.classList.toggle('hidden', !playing || !snap.sniperScopeActive || invOpen);
+  fpsCrosshair.classList.toggle(
+    'hidden',
+    !playing || !snap.pointerLocked || invOpen || snap.sniperScopeActive
+  );
+  pauseLockEl.classList.toggle('hidden', !playing || snap.pointerLocked || invOpen);
   lobbyEl.classList.toggle('hidden', snap.state !== 'lobby');
   resultEl.classList.toggle('hidden', snap.state !== 'extracted' && snap.state !== 'kia');
 
@@ -94,8 +172,19 @@ const game = new DeltaGame3D(canvas, minimapCanvas, (snap: DeltaHudSnapshot) => 
 
   if (playing) {
     lastResultState = '';
-    fpsCrosshair.classList.toggle('ads', snap.isAds);
 
+    // Sliding Compass Bar (-180..540 has index 12 at 0 deg)
+    const offsetPx = ((snap.headingDeg + 180) / 15) * tickPx + tickPx / 2;
+    compassStrip.style.transform = `translateX(${-offsetPx}px)`;
+    compassHeading.textContent = cardinalLabel(snap.headingDeg);
+
+    // Scope HUD badge
+    scopeInfoEl.textContent = snap.breathHolding
+      ? '7.25X · 屏息稳定中'
+      : '7.25X · .338 AP · Shift 屏息';
+
+    // Crosshair & hitmarker
+    fpsCrosshair.classList.toggle('ads', snap.isAds);
     if (snap.hitMarker !== 'none') {
       hitMarkerEl.classList.remove('hidden');
       hitMarkerEl.className = `hit-marker ${snap.hitMarker}`;
@@ -103,38 +192,66 @@ const game = new DeltaGame3D(canvas, minimapCanvas, (snap: DeltaHudSnapshot) => 
       hitMarkerEl.classList.add('hidden');
     }
 
-    if (snap.searchProgress !== null) {
-      searchOverlay.classList.remove('hidden');
-      searchLabel.textContent = snap.searchingLabel;
-      searchFill.style.width = `${Math.min(100, Math.round(snap.searchProgress * 100))}%`;
-    } else {
-      searchOverlay.classList.add('hidden');
-    }
-
-    hudMap.textContent = snap.mapName;
+    // Radar clock & zone
     hudTimer.textContent = formatTime(snap.raidTimeLeft);
-    hudKills.textContent = String(snap.kills);
-    hudBagVal.textContent = `¥${snap.backpackValue.toLocaleString()}`;
-    hudSafebox.textContent = snap.safeboxItem
-      ? `安全箱: ${snap.safeboxItem.icon} ${snap.safeboxItem.name}`
-      : '安全箱: 空';
+    hudZone.textContent = `${snap.mapName} · ${snap.zoneName}`;
+    telFps.textContent = String(snap.fps);
 
-    if (snap.backpack.length !== lastLootCount) {
-      lastLootCount = snap.backpack.length;
-      hudLootStrip.innerHTML = '';
-      const recent = snap.backpack.slice(-6).reverse();
-      for (const item of recent) {
-        const st = RARITY_STYLE[item.rarity];
-        const chip = document.createElement('span');
-        chip.className = 'loot-chip';
-        chip.style.color = st.color;
-        chip.style.background = st.bg;
-        chip.style.borderColor = st.border;
-        chip.textContent = `${item.icon} ${item.name}`;
-        hudLootStrip.appendChild(chip);
-      }
+    // Kill Feed
+    killFeedEl.innerHTML = snap.killFeed
+      .map(
+        (kf) =>
+          `<div class="kf-item${kf.headshot ? ' hs' : ''}">${kf.killer} ${kf.headshot ? '🎯' : '×'} ${kf.victim}</div>`
+      )
+      .join('');
+
+    // World Squad Markers
+    squadMarkersEl.innerHTML = snap.squad
+      .filter((m) => m.alive && m.visible)
+      .map(
+        (m) =>
+          `<div class="sw-marker" style="left:${m.screenX.toFixed(1)}px;top:${m.screenY.toFixed(1)}px">` +
+          `<span class="sw-tag">[${m.slot}] ${m.name}</span><span>${m.dist}米</span></div>`
+      )
+      .join('');
+
+    // Bottom-Left Squad Allies + Player Card
+    squadListEl.innerHTML = snap.squad
+      .map(
+        (m) =>
+          `<div class="ally-row"><span class="sq-num">${m.slot}</span>` +
+          `<span class="ally-name">${m.icon} ${m.name}</span>` +
+          `<div class="ally-hp-track"><div class="ally-hp-fill" style="width:${(m.hp / m.maxHp) * 100}%"></div></div></div>`
+      )
+      .join('');
+
+    hudOpAvatar.textContent = snap.operatorIcon;
+    hudOpName.textContent = snap.operatorName;
+    hudHpText.textContent = `${snap.hp}/${snap.maxHp}`;
+    hudBagVal.textContent = `¥${snap.backpackValue.toLocaleString()}`;
+    barHp.style.width = `${(snap.hp / snap.maxHp) * 100}%`;
+    barArmor.style.width = `${(snap.armor / Math.max(1, snap.maxArmor)) * 100}%`;
+    barHelmet.style.width = `${(snap.helmet / Math.max(1, snap.maxHelmet)) * 100}%`;
+    barSta.style.width = `${snap.stamina}%`;
+
+    // Quick-Use Med Strip
+    cntMed.textContent = String(snap.medkits);
+    cntPlate.textContent = String(snap.plates);
+    cntNade.textContent = String(snap.grenades);
+    hudKills.textContent = String(snap.kills);
+
+    // Timed Medkit / Repair Action Bar
+    if (snap.activeAction) {
+      actionBar.classList.remove('hidden');
+      actionBarLabel.textContent = snap.activeAction.label;
+      actionBarTime.textContent = `${Math.max(0, snap.activeAction.remaining).toFixed(1)}s`;
+      const pct = (1 - snap.activeAction.remaining / snap.activeAction.duration) * 100;
+      actionFill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+    } else {
+      actionBar.classList.add('hidden');
     }
 
+    // Notifications
     if (snap.toastMessage) {
       hudToast.classList.remove('hidden');
       hudToast.textContent = snap.toastMessage.text;
@@ -153,7 +270,7 @@ const game = new DeltaGame3D(canvas, minimapCanvas, (snap: DeltaHudSnapshot) => 
     if (snap.extractRemaining !== null) {
       extractBanner.classList.remove('hidden');
       extractZoneName.textContent = snap.extractZoneName;
-      extractCountdown.textContent = `${snap.extractRemaining.toFixed(1)}s`;
+      extractCountdown.textContent = `00:0${Math.max(1, Math.ceil(snap.extractRemaining))}`;
     } else {
       extractBanner.classList.add('hidden');
     }
@@ -165,37 +282,64 @@ const game = new DeltaGame3D(canvas, minimapCanvas, (snap: DeltaHudSnapshot) => 
       interactPrompt.classList.add('hidden');
     }
 
-    barHp.style.width = `${(snap.hp / snap.maxHp) * 100}%`;
-    valHp.textContent = String(snap.hp);
-    barArmor.style.width = `${(snap.armor / Math.max(1, snap.maxArmor)) * 100}%`;
-    valArmor.textContent = String(snap.armor);
-    barSta.style.width = `${snap.stamina}%`;
-    valSta.textContent = String(snap.stamina);
-
+    // Bottom-Right Ability + Dual Weapon Dock
     hudOpIcon.textContent = snap.operatorIcon;
-    hudOpName.textContent = snap.operatorName;
-    hudSkillName.textContent = snap.skillName;
     if (snap.skillActiveText) {
-      hudSkillStatus.className = 'skill-status active';
-      hudSkillStatus.textContent = snap.skillActiveText;
+      skillTile.className = 'ab-tile active';
+      hudSkillStatus.textContent = '生效中';
     } else if (snap.skillCooldown > 0) {
-      hudSkillStatus.className = 'skill-status cd';
-      hudSkillStatus.textContent = `冷却 ${snap.skillCooldown.toFixed(1)}s`;
+      skillTile.className = 'ab-tile';
+      hudSkillStatus.textContent = `${snap.skillCooldown.toFixed(0)}s`;
     } else {
-      hudSkillStatus.className = 'skill-status ready';
-      hudSkillStatus.textContent = '按 [Q] 释放 READY';
+      skillTile.className = 'ab-tile ready';
+      hudSkillStatus.textContent = '就绪';
     }
+    leanStatus.textContent =
+      snap.leanAmount < -0.25 ? '左探' : snap.leanAmount > 0.25 ? '右探' : '中立';
+    abNadeCnt.textContent = String(snap.grenades);
 
-    cntNade.textContent = String(snap.grenades);
-    cntMed.textContent = String(snap.medkits);
-    cntPlate.textContent = String(snap.plates);
-    hudWeapon.textContent = snap.weaponName;
-    hudAmmo.textContent = String(snap.ammo);
-    hudMag.textContent = `/ ${snap.magSize}`;
+    hudScopeBadge.textContent = snap.scopeZoom;
+    hudAmmoTier.textContent = snap.ammoTier;
+    hudAmmoTier.style.background = snap.ammoTierColor;
+    hudAmmo.textContent = String(snap.ammo).padStart(3, '0');
+    hudReserve.textContent = String(snap.reserveAmmo).padStart(3, '0');
     hudReloading.classList.toggle('hidden', !snap.reloading);
+
+    wslot0.classList.toggle('active', snap.activeSlot === 0);
+    wslot1.classList.toggle('active', snap.activeSlot === 1);
+    wslotName0.textContent = snap.slots[0].shortName;
+    wslotName1.textContent = snap.slots[1].shortName;
     btnMute.textContent = snap.muted ? '🔇' : '🔊';
+
+    // Tab / Loot Grid Inventory Rendering
+    if (invOpen) {
+      invModeTag.textContent = snap.inventoryMode === 'loot' ? 'F 搜包鉴定中' : 'TAB 战备整备';
+      invTimer.textContent = formatTime(snap.raidTimeLeft);
+      invHelmetName.textContent = snap.helmetName;
+      invHelmetDur.textContent = `${snap.helmet} / ${snap.maxHelmet}`;
+      invArmorName.textContent = snap.armorName;
+      invArmorDur.textContent = `${snap.armor} / ${snap.maxArmor}`;
+      invW1Name.textContent = snap.slots[0].name;
+      invW1Sub.textContent = `${snap.slots[0].caliber} · ${snap.slots[0].ammo}/${snap.slots[0].reserve}`;
+      invW2Name.textContent = snap.slots[1].name;
+      invW2Sub.textContent = `${snap.slots[1].caliber} · ${snap.slots[1].ammo}/${snap.slots[1].reserve}`;
+      invWeight.textContent = String(snap.totalWeight);
+      invTotalVal.textContent = `¥${snap.backpackValue.toLocaleString()}`;
+      invSafeCap.textContent = `${snap.safeboxCellsUsed} / ${snap.safeboxCellsMax} 格`;
+
+      const sig = JSON.stringify({
+        m: snap.inventoryMode,
+        b: snap.backpack.map((x) => `${x.uid}:${x.inSafebox}`),
+        l: snap.activeLootItems.map((x) => `${x.uid}:${x.revealed}:${x.taken}`),
+      });
+      if (sig !== lastInvSignature) {
+        lastInvSignature = sig;
+        renderInventoryGrids(snap);
+      }
+    } else {
+      lastInvSignature = '';
+    }
   } else if (snap.state === 'extracted' || snap.state === 'kia') {
-    searchOverlay.classList.add('hidden');
     if (lastResultState !== snap.state) {
       lastResultState = snap.state;
       const isOk = snap.state === 'extracted';
@@ -208,18 +352,22 @@ const game = new DeltaGame3D(canvas, minimapCanvas, (snap: DeltaHudSnapshot) => 
           ? `普通物资遗失，但保险安全箱保底带出了【${snap.safeboxItem.name}】！`
           : '背包为空，未带出任何战利品，整备好装备再战！';
 
-      const broughtItems = isOk ? snap.backpack : snap.safeboxItem ? [snap.safeboxItem] : [];
-      const broughtVal = broughtItems.reduce((s, i) => s + i.value, 0);
+      const brought = isOk
+        ? snap.backpack.map((b) => b.item)
+        : snap.safeboxItem
+          ? [snap.safeboxItem]
+          : [];
+      const broughtVal = brought.reduce((s, i) => s + i.value, 0);
 
       resValue.textContent = `¥${broughtVal.toLocaleString()}`;
       resKills.textContent = String(snap.kills);
       resTotalMoney.textContent = `¥${snap.money.toLocaleString()}`;
 
       resLootList.innerHTML = '';
-      if (broughtItems.length === 0) {
+      if (brought.length === 0) {
         resLootList.innerHTML = '<span class="muted">本次未带出战利品</span>';
       } else {
-        for (const item of broughtItems) {
+        for (const item of brought) {
           const st = RARITY_STYLE[item.rarity];
           const chip = document.createElement('span');
           chip.className = 'loot-chip';
@@ -233,6 +381,78 @@ const game = new DeltaGame3D(canvas, minimapCanvas, (snap: DeltaHudSnapshot) => 
     }
   }
 });
+
+function renderInventoryGrids(snap: DeltaHudSnapshot): void {
+  // Backpack grid (non-safebox items)
+  invBagGrid.innerHTML = '';
+  snap.backpack.forEach((entry, idx) => {
+    if (entry.inSafebox) return;
+    const st = RARITY_STYLE[entry.item.rarity];
+    const btn = document.createElement('button');
+    btn.className = 'grid-item';
+    btn.style.background = st.bg;
+    btn.style.borderColor = st.border;
+    btn.innerHTML = `
+      <span class="gi-size">${entry.item.gridW}×${entry.item.gridH}</span>
+      <span class="gi-ico">${entry.item.icon}</span>
+      <span class="gi-name" style="color:${st.color}">${entry.item.name}</span>
+      <span class="gi-meta">¥${entry.item.value.toLocaleString()}</span>
+    `;
+    btn.title = '点击移入安全箱';
+    btn.addEventListener('click', () => game.toggleSafeboxItem(idx));
+    invBagGrid.appendChild(btn);
+  });
+
+  // Cyan Safebox grid
+  invSafeGrid.innerHTML = '';
+  snap.backpack.forEach((entry, idx) => {
+    if (!entry.inSafebox) return;
+    const st = RARITY_STYLE[entry.item.rarity];
+    const btn = document.createElement('button');
+    btn.className = 'grid-item';
+    btn.style.background = st.bg;
+    btn.style.borderColor = '#38bdf8';
+    btn.innerHTML = `
+      <span class="gi-size">🔒 ${entry.item.gridW}×${entry.item.gridH}</span>
+      <span class="gi-ico">${entry.item.icon}</span>
+      <span class="gi-name" style="color:${st.color}">${entry.item.name}</span>
+      <span class="gi-meta">¥${entry.item.value.toLocaleString()}</span>
+    `;
+    btn.title = '点击放回背包';
+    btn.addEventListener('click', () => game.toggleSafeboxItem(idx));
+    invSafeGrid.appendChild(btn);
+  });
+
+  // Right Container Loot Panel
+  const showLoot = snap.inventoryMode === 'loot';
+  invLootCol.classList.toggle('hidden', !showLoot);
+  if (showLoot) {
+    invLootTitle.textContent = `🔍 ${snap.activeLootLabel}`;
+    invLootGrid.innerHTML = '';
+    snap.activeLootItems.forEach((entry, idx) => {
+      if (entry.taken) return;
+      const btn = document.createElement('button');
+      if (!entry.revealed) {
+        btn.className = 'grid-item searching';
+        btn.disabled = true;
+        btn.innerHTML = `<span class="spin-glass">🔍</span><span class="gi-name">鉴定中...</span>`;
+      } else {
+        const st = RARITY_STYLE[entry.item.rarity];
+        btn.className = 'grid-item';
+        btn.style.background = st.bg;
+        btn.style.borderColor = st.border;
+        btn.innerHTML = `
+          <span class="gi-size">${entry.item.gridW}×${entry.item.gridH}</span>
+          <span class="gi-ico">${entry.item.icon}</span>
+          <span class="gi-name" style="color:${st.color}">${entry.item.name}</span>
+          <span class="gi-meta">¥${entry.item.value.toLocaleString()}</span>
+        `;
+        btn.addEventListener('click', () => game.takeLootItem(idx, false));
+      }
+      invLootGrid.appendChild(btn);
+    });
+  }
+}
 
 function renderLobby(): void {
   const save = game.store.get();
@@ -249,7 +469,7 @@ function renderLobby(): void {
         <span class="op-name">${op.icon} ${op.name}</span>
         <span class="op-role">${op.role}</span>
       </div>
-      <div class="op-skill">[Q] ${op.skillName}</div>
+      <div class="op-skill">[X] ${op.skillName}</div>
       <div class="card-desc">${op.description}</div>
     `;
     card.addEventListener('click', () => {
@@ -275,13 +495,17 @@ function renderLobby(): void {
     card.addEventListener('click', () => {
       game.audio.unlock();
       game.store.selectMap(m.id);
+      btnDeploy.textContent = `🎯 部署进入${m.name}`;
       renderLobby();
     });
     mapList.appendChild(card);
   }
+  const activeMap = MAPS.find((m) => m.id === save.selectedMap) ?? MAPS[0];
+  btnDeploy.textContent = `🎯 部署进入${activeMap.name}`;
 
   weaponList.innerHTML = '';
   for (const w of WEAPONS) {
+    if (w.id === 'awm') continue; // AWM is always equipped in Slot 2!
     const owned = save.ownedWeapons.includes(w.id);
     const equipped = save.equippedWeapon === w.id;
     const card = document.createElement('button');
@@ -291,10 +515,10 @@ function renderLobby(): void {
       <div class="card-top">
         <span class="card-name">${w.name}</span>
         <span class="card-badge${!owned ? ' price' : ''}">
-          ${equipped ? '已装备' : owned ? '点击装备' : `¥${w.price.toLocaleString()}`}
+          ${equipped ? '1号主槽' : owned ? '点击装备' : `¥${w.price.toLocaleString()}`}
         </span>
       </div>
-      <div class="card-desc">伤害 ${w.damage} · 弹匣 ${w.magSize} · 穿甲 ${Math.round(w.penetration * 100)}%<br/>${w.description}</div>
+      <div class="card-desc">${w.caliber} (${w.ammoTier}) · 弹匣 ${w.magSize}/${w.reserveAmmo} · 伤害 ${w.damage}</div>
     `;
     card.addEventListener('click', () => {
       game.audio.unlock();
@@ -315,12 +539,12 @@ function renderLobby(): void {
     card.disabled = !owned && save.money < a.price;
     card.innerHTML = `
       <div class="card-top">
-        <span class="card-name">${a.name}</span>
+        <span class="card-name">${a.helmetName}</span>
         <span class="card-badge${!owned ? ' price' : ''}">
           ${equipped ? '穿着中' : owned ? '换上' : `¥${a.price.toLocaleString()}`}
         </span>
       </div>
-      <div class="card-desc">耐久 ${a.maxArmor} · 减伤 ${Math.round(a.damageReduction * 100)}%</div>
+      <div class="card-desc">甲 ${a.maxArmor} · 盔 ${a.maxHelmet} · 减伤 ${Math.round(a.damageReduction * 100)}%</div>
     `;
     card.addEventListener('click', () => {
       game.audio.unlock();
@@ -336,7 +560,7 @@ function renderLobby(): void {
 renderLobby();
 
 btnDeploy.addEventListener('click', () => {
-  lastLootCount = -1;
+  lastInvSignature = '';
   game.startRaid();
 });
 btnResumeLock.addEventListener('click', () => game.requestLock());
@@ -345,13 +569,15 @@ btnPauseAbort.addEventListener('click', () => {
   renderLobby();
 });
 btnAgain.addEventListener('click', () => {
-  lastLootCount = -1;
+  lastInvSignature = '';
   game.startRaid();
 });
 btnBackLobby.addEventListener('click', () => {
   game.returnToLobby();
   renderLobby();
 });
+btnTakeAll.addEventListener('click', () => game.takeAllLoot());
+btnCloseInv.addEventListener('click', () => game.closeInventory());
 btnMute.addEventListener('click', () => {
   game.audio.toggleMute();
   btnMute.textContent = game.audio.isMuted() ? '🔇' : '🔊';
