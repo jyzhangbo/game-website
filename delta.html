@@ -63,7 +63,11 @@
           <div class="pause-card">
             <div class="pause-tag">3D 视角已暂停（ESC）</div>
             <h3>点击恢复第一人称瞄准</h3>
-            <p class="muted">WASD 移动 · Q/E 左右探头 · 左键射击 · 右键开镜 · 1/2 切枪 · Tab 背包 · X 大招</p>
+            <p class="muted">WASD 移动 · Q/E 左右探头 · 左键射击 · <strong>[Z / 右键] 开镜</strong> · 1/2 切枪 · Tab 背包 · X 大招</p>
+            <div class="ads-toggle-row">
+              <span class="muted">开镜方式：</span>
+              <button id="btn-ads-mode-pause" class="ads-mode-pill">切换开镜（防右键手势冲突）</button>
+            </div>
             <div class="pause-btns">
               <button id="btn-resume-lock" class="deploy-btn">🎯 继续战斗</button>
               <button id="btn-pause-abort" class="steel-btn">撤出返回特勤处</button>
@@ -236,7 +240,7 @@
               <div class="right-edge-hints">
                 <span>背包 <kbd>Tab</kbd></span>
                 <span>切枪 <kbd>1/2</kbd></span>
-                <span>开镜 <kbd>右键</kbd></span>
+                <span>开镜 <kbd>Z / 右键</kbd></span>
                 <span>换弹 <kbd>R</kbd></span>
               </div>
             </div>
@@ -322,7 +326,7 @@
                 <a class="home-link" href="/" title="返回游戏大厅">🏠</a>
                 <div>
                   <h1>三角洲行动 3D：烽火地带</h1>
-                  <div class="lobby-sub">DELTA FORCE 3D // 航天基地 HAAVK · K437 + AWM 双枪战术搜打撤</div>
+                  <div class="lobby-sub">DELTA FORCE 3D // 官方素材复刻 · 巴克什 / 航天基地 / 核电外围 · 11 把武器</div>
                 </div>
               </div>
               <div class="lobby-wallet">
@@ -346,7 +350,7 @@
                   <div class="brief-title">3D 第一人称拟真操作速查</div>
                   <div class="brief-grid">
                     <span><kbd>WASD</kbd> 移动 · <kbd>Shift</kbd> 疾跑/屏息 · <kbd>Q/E</kbd> 左右探头</span>
-                    <span><kbd>1</kbd> 主枪 K437 · <kbd>2</kbd> AWM 狙击(右键 7.25X 开镜)</span>
+                    <span><kbd>1</kbd> 主枪 · <kbd>2</kbd> 副狙 · <kbd>Z / 右键</kbd> 切换开镜(防手势冲突)</span>
                     <span><kbd>X</kbd> 干员技能 · <kbd>C</kbd> 滑铲 · <kbd>R</kbd> 换弹 · <kbd>G</kbd> 手雷</span>
                     <span><kbd>F</kbd> 搜箱/舔包 · <kbd>Tab</kbd> 格子背包与安全箱 · <kbd>4/5</kbd> 医疗/修甲</span>
                   </div>
@@ -354,8 +358,10 @@
               </section>
 
               <section class="lobby-col">
-                <div class="col-title">3. 特勤处军械库（默认配枪 K437 + 副槽 AWM）</div>
-                <div id="weapon-list" class="shop-grid"></div>
+                <div class="col-title">3. 特勤处军械库（1号主槽 9 把枪械）</div>
+                <div id="weapon-list" class="shop-grid weapon-scroll"></div>
+                <div class="col-title mt">2号副槽狙击枪（按 [2] 切换开镜）</div>
+                <div id="sniper-list" class="shop-grid"></div>
                 <div class="col-title mt">护甲与头盔</div>
                 <div id="armor-list" class="shop-grid cols-3"></div>
               </section>
@@ -363,9 +369,10 @@
 
             <footer class="lobby-footer">
               <div class="deploy-hint">
-                💡 2 名 AI 队友随行掩护！击毙敌兵掉落<strong>战利品盒</strong>，按 <kbd>F</kbd> 放大镜搜包、<kbd>Tab</kbd> 将大红锁入<strong>安全箱</strong>！
+                <button id="btn-ads-mode-lobby" class="ads-mode-pill">开镜: 切换模式（防右键手势）</button>
+                <span style="margin-left:8px;">💡 <kbd>Z</kbd> 键亦可无冲突开关瞄准镜！</span>
               </div>
-              <button id="btn-deploy" class="deploy-btn">🎯 部署进入航天基地</button>
+              <button id="btn-deploy" class="deploy-btn">🎯 部署进入巴克什</button>
             </footer>
           </div>
         </div>

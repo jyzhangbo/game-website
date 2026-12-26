@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { TacticalAudio } from './audio';
 import {
+  AdsMode,
   DeltaStore,
   getArmorDef,
   getMapDef,
@@ -14,6 +15,7 @@ import {
   WeaponDef,
 } from './data';
 import {
+  AnimatedWorldProps,
   buildMap3D,
   createLootBoxMesh,
   createSoldierMesh,
@@ -104,9 +106,15 @@ interface Soldier3D {
   root: THREE.Group;
   muzzle: THREE.Mesh;
   scanRing: THREE.Mesh;
-  legL: THREE.Mesh;
-  legR: THREE.Mesh;
+  legL: THREE.Group;
+  legR: THREE.Group;
   hitMats: THREE.MeshStandardMaterial[];
+}
+
+interface DyingBody3D {
+  root: THREE.Group;
+  life: number;
+  fallProgress: number;
 }
 
 interface Tracer3D {
@@ -171,7 +179,9 @@ export interface DeltaHudSnapshot {
   reloading: boolean;
   reloadProgress: number;
   isAds: boolean;
+  adsMode: AdsMode;
   sniperScopeActive: boolean;
+  sniperZoomLabel: string;
   breathHolding: boolean;
   leanAmount: number;
   hp: number;
@@ -309,8 +319,10 @@ export class DeltaGame3D {
 
   // World entities
   private extractMarkers: THREE.Group[] = [];
+  private animatedProps: AnimatedWorldProps | null = null;
   private boxes: LiveLootBox[] = [];
   private enemies: Soldier3D[] = [];
+  private dyingBodies: DyingBody3D[] = [];
   private allies: Soldier3D[] = [];
   private tracers: Tracer3D[] = [];
   private nades: Grenade3D[] = [];
@@ -336,7 +348,10 @@ export class DeltaGame3D {
     const save = this.store.get();
     this.map = getMapDef(save.selectedMap);
     this.operator = getOperatorDef(save.selectedOperator);
-    this.weaponSlots = [getWeaponDef(save.equippedWeapon), getWeaponDef('awm')];
+    this.weaponSlots = [
+      getWeaponDef(save.equippedWeapon),
+      getWeaponDef(save.equippedSecondary),
+    ];
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -439,6 +454,7 @@ export class DeltaGame3D {
     this.clearSceneWorld();
     const built = buildMap3D(this.scene, this.map);
     this.extractMarkers = built.extractMarkers;
+    this.animatedProps = built.animatedProps;
     const cx = (this.map.width * WORLD_SCALE) / 2;
     const cz = (this.map.height * WORLD_SCALE) / 2;
     this.camera.position.set(cx - 22, 20, cz + 28);
@@ -458,12 +474,14 @@ export class DeltaGame3D {
     }
     this.boxes = [];
     this.enemies = [];
+    this.dyingBodies = [];
     this.allies = [];
     this.tracers = [];
     this.nades = [];
     this.blasts = [];
     this.smokes = [];
     this.extractMarkers = [];
+    this.animatedProps = null;
   }
 
   private attachCurrentViewmodel(): void {
@@ -565,6 +583,7 @@ export class DeltaGame3D {
 
       if (e.code === 'Digit1') this.switchWeaponSlot(0);
       else if (e.code === 'Digit2') this.switchWeaponSlot(1);
+      else if (e.code === 'KeyZ') this.toggleAds();
       else if (e.code === 'KeyR') this.startReload();
       else if (e.code === 'KeyF') this.tryOpenLootBox();
       else if (e.code === 'KeyX') this.triggerOperatorSkill();
@@ -589,26 +608,53 @@ export class DeltaGame3D {
       if (e.button === 0) {
         if (!this.activeAction) this.mouseDown = true;
       } else if (e.button === 2) {
+        e.preventDefault();
+        e.stopPropagation();
         if (this.activeAction) {
           this.activeAction = null;
           this.showToast('已取消当前操作', '#94a3b8');
           this.emitHud();
           return;
         }
-        this.isAds = true;
-        if (this.weapon.isSniper) this.audio.playScopeToggle(true);
+        if (this.store.get().adsMode === 'toggle') {
+          this.toggleAds();
+        } else {
+          this.isAds = true;
+          if (this.weapon.isSniper) this.audio.playScopeToggle(true);
+        }
       }
     });
 
     window.addEventListener('mouseup', (e) => {
       if (e.button === 0) this.mouseDown = false;
-      else if (e.button === 2) {
+      else if (e.button === 2 && this.store.get().adsMode === 'hold') {
         if (this.isAds && this.weapon.isSniper) this.audio.playScopeToggle(false);
         this.isAds = false;
       }
     });
 
-    this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    // Capture-phase prevention of browser context menu / mouse gesture popups while playing!
+    const blockContext = (e: Event) => {
+      if (this.state === 'playing') {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener('contextmenu', blockContext, true);
+    window.addEventListener('auxclick', blockContext, true);
+  }
+
+  public toggleAds(): void {
+    if (this.state !== 'playing' || this.activeAction) return;
+    this.isAds = !this.isAds;
+    if (this.weapon.isSniper) this.audio.playScopeToggle(this.isAds);
+    this.emitHud();
+  }
+
+  public setAdsMode(mode: AdsMode): void {
+    this.store.setAdsMode(mode);
+    this.isAds = false;
+    this.emitHud();
   }
 
   public startRaid(): void {
@@ -616,8 +662,11 @@ export class DeltaGame3D {
     const save = this.store.get();
     this.map = getMapDef(save.selectedMap);
     this.operator = getOperatorDef(save.selectedOperator);
-    const primary = getWeaponDef(save.equippedWeapon === 'awm' ? 'k437' : save.equippedWeapon);
-    this.weaponSlots = [primary, getWeaponDef('awm')];
+    const primaryDef = getWeaponDef(save.equippedWeapon);
+    const primary = primaryDef.slotType === 'primary' ? primaryDef : getWeaponDef('k437');
+    const secondaryDef = getWeaponDef(save.equippedSecondary);
+    const secondary = secondaryDef.slotType === 'sniper' ? secondaryDef : getWeaponDef('awm');
+    this.weaponSlots = [primary, secondary];
     this.activeSlot = 0;
     this.slotAmmo = [this.weaponSlots[0].magSize, this.weaponSlots[1].magSize];
     this.slotReserve = [this.weaponSlots[0].reserveAmmo, this.weaponSlots[1].reserveAmmo];
@@ -626,6 +675,7 @@ export class DeltaGame3D {
     this.clearSceneWorld();
     const built = buildMap3D(this.scene, this.map);
     this.extractMarkers = built.extractMarkers;
+    this.animatedProps = built.animatedProps;
     this.attachCurrentViewmodel();
 
     this.state = 'playing';
@@ -740,7 +790,7 @@ export class DeltaGame3D {
 
     this.camera.position.set(this.px, this.getEyeHeight(), this.pz);
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
-    this.showToast(`🎯 已部署【${this.map.name}】· [1]${primary.shortName} [2]AWM · 按 Tab 查背包`, '#34d399');
+    this.showToast(`🎯 已部署【${this.map.name}】· [1]${primary.shortName} [2]${secondary.shortName} · [Z/右键] 开镜`, '#34d399');
     this.emitHud();
     this.requestLock();
   }
@@ -1134,6 +1184,12 @@ export class DeltaGame3D {
   private getCurrentZoneName(): string {
     const x2d = this.px / WORLD_SCALE;
     const y2d = this.pz / WORLD_SCALE;
+    if (this.map.id === 'brakkesh') {
+      if (x2d > 660 && x2d < 1180 && y2d > 320 && y2d < 620) return '巴别塔广场';
+      if (x2d < 460 && y2d > 400 && y2d < 680) return '老城博物馆';
+      if (x2d > 1360 && y2d > 410 && y2d < 690) return '皇家浴场';
+      return '巴克什黄金集市';
+    }
     if (this.map.id === 'space') {
       if (x2d > 680 && x2d < 1180 && y2d > 400 && y2d < 740) return '核心区离心机室';
       if (x2d < 460 && y2d > 430 && y2d < 740) return 'H4 测试机库';
@@ -1141,10 +1197,10 @@ export class DeltaGame3D {
       if (x2d > 1380 && y2d > 430 && y2d < 740) return '航天发射塔';
       return 'H4 外围停机坪';
     }
-    if (x2d > 620 && x2d < 1140 && y2d > 160 && y2d < 460) return '行政楼东/西楼';
+    if (x2d > 620 && x2d < 1140 && y2d > 160 && y2d < 460) return '核电主控楼';
     if (x2d < 440 && y2d > 400 && y2d < 660) return '水泥厂';
-    if (x2d > 1300 && y2d > 440 && y2d < 690) return '东侧军营';
-    return '零号大坝外围';
+    if (x2d > 1300 && y2d > 440 && y2d < 690) return '冷却塔栈道';
+    return '核电废墟外围';
   }
 
   private loop = (ts: number): void => {
@@ -1195,6 +1251,39 @@ export class DeltaGame3D {
       }
     }
     for (const ex of this.extractMarkers) ex.rotation.y = this.time * 0.55;
+
+    // Animate circling helicopter & flickering fires from official map backdrops!
+    if (this.animatedProps) {
+      const { helicopter, rotor, fires, heliCenterX, heliCenterZ, heliRadius, heliHeight } = this.animatedProps;
+      if (helicopter) {
+        const ang = this.time * 0.22;
+        const hx = heliCenterX + Math.cos(ang) * heliRadius;
+        const hz = heliCenterZ + Math.sin(ang) * heliRadius;
+        helicopter.position.set(hx, heliHeight + Math.sin(this.time * 0.9) * 1.2, hz);
+        helicopter.rotation.y = -ang;
+        helicopter.rotation.z = 0.08;
+      }
+      if (rotor) rotor.rotation.y = this.time * 24;
+      for (let i = 0; i < fires.length; i++) {
+        const f = fires[i];
+        const flick = 0.85 + Math.sin(this.time * 16 + i * 2.1) * 0.18;
+        f.scale.set(flick, 0.9 + Math.cos(this.time * 13 + i) * 0.22, flick);
+      }
+    }
+
+    // Smoothly topple dying humanoid soldiers backward!
+    for (let i = this.dyingBodies.length - 1; i >= 0; i--) {
+      const db = this.dyingBodies[i];
+      db.life -= dt;
+      db.fallProgress = Math.min(1, db.fallProgress + dt * 2.5);
+      const ease = 1 - Math.pow(1 - db.fallProgress, 2);
+      db.root.rotation.x = -ease * (Math.PI * 0.48);
+      db.root.position.y = ease * 0.16;
+      if (db.life <= 0) {
+        this.scene.remove(db.root);
+        this.dyingBodies.splice(i, 1);
+      }
+    }
 
     this.renderer.render(this.scene, this.camera);
     if (this.state === 'playing') this.drawMinimap();
@@ -1322,7 +1411,8 @@ export class DeltaGame3D {
     const adsTarget = this.isAds && !this.activeAction && this.swapTimer <= 0 ? 1 : 0;
     this.adsBlend += (adsTarget - this.adsBlend) * Math.min(1, dt * 13);
     const isSniper = Boolean(this.weapon.isSniper);
-    const targetFov = isSniper ? 75 - this.adsBlend * 59 : 75 - this.adsBlend * 22;
+    const adsFov = this.weapon.scopeFov ?? (isSniper ? 16 : 52);
+    const targetFov = 75 - this.adsBlend * (75 - adsFov);
     this.camera.fov = targetFov;
     this.camera.updateProjectionMatrix();
 
@@ -1498,7 +1588,9 @@ export class DeltaGame3D {
   }
 
   private onEnemyKilled3D(e: Soldier3D, idx: number, killerName: string, headshot: boolean): void {
-    this.scene.remove(e.root);
+    e.scanRing.visible = false;
+    e.muzzle.visible = false;
+    this.dyingBodies.push({ root: e.root, life: 4.5, fallProgress: 0 });
     this.enemies.splice(idx, 1);
     this.kills += 1;
     this.audio.playKill();
@@ -2130,7 +2222,9 @@ export class DeltaGame3D {
       reloading: this.reloadTimer > 0,
       reloadProgress: this.reloadTimer > 0 ? 1 - this.reloadTimer / this.weapon.reloadTime : 0,
       isAds: this.isAds,
+      adsMode: this.store.get().adsMode,
       sniperScopeActive: this.sniperScopeActive,
+      sniperZoomLabel: this.weapon.scopeZoom,
       breathHolding: this.sniperScopeActive && (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')),
       leanAmount: this.leanAmount,
       hp: Math.ceil(this.hp),

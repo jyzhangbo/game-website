@@ -34,14 +34,15 @@ export class TacticalAudio {
     const ctx = this.ensure();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const dur = weapon === 'awm' ? 0.24 : weapon === 'akm' || weapon === 'm250' ? 0.11 : 0.072;
+    const isHeavySniper = weapon === 'awm' || weapon === 'm700';
+    const dur = isHeavySniper ? 0.24 : weapon === 'akm' || weapon === 'm250' || weapon === 'scarh' ? 0.11 : 0.068;
 
     // White noise crack
     const len = Math.floor(ctx.sampleRate * dur);
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < len; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, weapon === 'awm' ? 1.7 : 2.2);
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, isHeavySniper ? 1.7 : 2.2);
     }
 
     const noise = ctx.createBufferSource();
@@ -50,22 +51,25 @@ export class TacticalAudio {
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
     filter.frequency.setValueAtTime(
-      weapon === 'awm'
+      isHeavySniper
         ? 520
-        : weapon === 'k437'
-          ? 1450
-          : weapon === 'mp5'
-            ? 1600
-            : weapon === 'akm'
-              ? 820
-              : weapon === 'm250'
-                ? 680
-                : 1200,
+        : weapon === 'asval'
+          ? 760
+          : weapon === 'vector' || weapon === 'mp5'
+            ? 1720
+            : weapon === 'k437' || weapon === 'ak12_mech' || weapon === 'm4a1_outdoor'
+              ? 1400
+              : weapon === 'akm' || weapon === 'scarh'
+                ? 820
+                : weapon === 'm250'
+                  ? 680
+                  : 1200,
       now
     );
 
     const gain = ctx.createGain();
-    const vol = weapon === 'enemy' ? 0.07 : weapon === 'awm' ? 0.26 : weapon === 'm250' ? 0.2 : 0.15;
+    const vol =
+      weapon === 'enemy' ? 0.07 : isHeavySniper ? 0.26 : weapon === 'asval' ? 0.1 : weapon === 'm250' ? 0.2 : 0.15;
     gain.gain.setValueAtTime(vol, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
@@ -75,18 +79,18 @@ export class TacticalAudio {
     noise.start(now);
     noise.stop(now + dur);
 
-    // Low mechanical punch (suppressed thump for K437, cannon boom for AWM!)
+    // Low mechanical punch
     const osc = ctx.createOscillator();
     const og = ctx.createGain();
-    osc.type = weapon === 'awm' ? 'sawtooth' : 'triangle';
-    osc.frequency.setValueAtTime(weapon === 'awm' ? 120 : weapon === 'akm' || weapon === 'm250' ? 150 : 210, now);
-    osc.frequency.exponentialRampToValueAtTime(weapon === 'awm' ? 28 : 42, now + (weapon === 'awm' ? 0.18 : 0.065));
-    og.gain.setValueAtTime(weapon === 'enemy' ? 0.04 : weapon === 'awm' ? 0.22 : 0.14, now);
-    og.gain.exponentialRampToValueAtTime(0.001, now + (weapon === 'awm' ? 0.2 : 0.07));
+    osc.type = isHeavySniper ? 'sawtooth' : 'triangle';
+    osc.frequency.setValueAtTime(isHeavySniper ? 120 : weapon === 'akm' || weapon === 'm250' || weapon === 'scarh' ? 150 : 210, now);
+    osc.frequency.exponentialRampToValueAtTime(isHeavySniper ? 28 : 42, now + (isHeavySniper ? 0.18 : 0.065));
+    og.gain.setValueAtTime(weapon === 'enemy' ? 0.04 : isHeavySniper ? 0.22 : weapon === 'asval' ? 0.09 : 0.14, now);
+    og.gain.exponentialRampToValueAtTime(0.001, now + (isHeavySniper ? 0.2 : 0.07));
     osc.connect(og);
     og.connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + (weapon === 'awm' ? 0.21 : 0.075));
+    osc.stop(now + (isHeavySniper ? 0.21 : 0.075));
   }
 
   public playReload(): void {

@@ -97,7 +97,10 @@ const lobbyReds = document.getElementById('lobby-reds') as HTMLElement;
 const operatorList = document.getElementById('operator-list') as HTMLDivElement;
 const mapList = document.getElementById('map-list') as HTMLDivElement;
 const weaponList = document.getElementById('weapon-list') as HTMLDivElement;
+const sniperList = document.getElementById('sniper-list') as HTMLDivElement;
 const armorList = document.getElementById('armor-list') as HTMLDivElement;
+const btnAdsModeLobby = document.getElementById('btn-ads-mode-lobby') as HTMLButtonElement;
+const btnAdsModePause = document.getElementById('btn-ads-mode-pause') as HTMLButtonElement;
 
 const resBadge = document.getElementById('res-badge') as HTMLDivElement;
 const resTitle = document.getElementById('res-title') as HTMLHeadingElement;
@@ -180,8 +183,8 @@ const game = new DeltaGame3D(canvas, minimapCanvas, (snap: DeltaHudSnapshot) => 
 
     // Scope HUD badge
     scopeInfoEl.textContent = snap.breathHolding
-      ? '7.25X · 屏息稳定中'
-      : '7.25X · .338 AP · Shift 屏息';
+      ? `${snap.sniperZoomLabel} · 屏息稳定中`
+      : `${snap.sniperZoomLabel} · ${snap.caliber} · Shift 屏息 · Z/右键关镜`;
 
     // Crosshair & hitmarker
     fpsCrosshair.classList.toggle('ads', snap.isAds);
@@ -503,11 +506,19 @@ function renderLobby(): void {
   const activeMap = MAPS.find((m) => m.id === save.selectedMap) ?? MAPS[0];
   btnDeploy.textContent = `🎯 部署进入${activeMap.name}`;
 
+  const adsLabel =
+    save.adsMode === 'toggle'
+      ? '🎯 开镜: 切换模式（推荐 · 防右键手势冲突）'
+      : '🎯 开镜: 按住右键模式';
+  btnAdsModeLobby.textContent = adsLabel;
+  btnAdsModePause.textContent = adsLabel;
+
   weaponList.innerHTML = '';
+  sniperList.innerHTML = '';
   for (const w of WEAPONS) {
-    if (w.id === 'awm') continue; // AWM is always equipped in Slot 2!
+    const isSniperSlot = w.slotType === 'sniper';
     const owned = save.ownedWeapons.includes(w.id);
-    const equipped = save.equippedWeapon === w.id;
+    const equipped = isSniperSlot ? save.equippedSecondary === w.id : save.equippedWeapon === w.id;
     const card = document.createElement('button');
     card.className = `shop-card${equipped ? ' equipped' : ''}`;
     card.disabled = !owned && save.money < w.price;
@@ -515,7 +526,7 @@ function renderLobby(): void {
       <div class="card-top">
         <span class="card-name">${w.name}</span>
         <span class="card-badge${!owned ? ' price' : ''}">
-          ${equipped ? '1号主槽' : owned ? '点击装备' : `¥${w.price.toLocaleString()}`}
+          ${equipped ? (isSniperSlot ? '2号副槽' : '1号主槽') : owned ? '点击装备' : `¥${w.price.toLocaleString()}`}
         </span>
       </div>
       <div class="card-desc">${w.caliber} (${w.ammoTier}) · 弹匣 ${w.magSize}/${w.reserveAmmo} · 伤害 ${w.damage}</div>
@@ -527,7 +538,8 @@ function renderLobby(): void {
         renderLobby();
       }
     });
-    weaponList.appendChild(card);
+    if (isSniperSlot) sniperList.appendChild(card);
+    else weaponList.appendChild(card);
   }
 
   armorList.innerHTML = '';
@@ -578,6 +590,14 @@ btnBackLobby.addEventListener('click', () => {
 });
 btnTakeAll.addEventListener('click', () => game.takeAllLoot());
 btnCloseInv.addEventListener('click', () => game.closeInventory());
+const toggleAdsMode = () => {
+  const next = game.store.get().adsMode === 'toggle' ? 'hold' : 'toggle';
+  game.setAdsMode(next);
+  renderLobby();
+};
+btnAdsModeLobby.addEventListener('click', toggleAdsMode);
+btnAdsModePause.addEventListener('click', toggleAdsMode);
+
 btnMute.addEventListener('click', () => {
   game.audio.toggleMute();
   btnMute.textContent = game.audio.isMuted() ? '🔇' : '🔊';
