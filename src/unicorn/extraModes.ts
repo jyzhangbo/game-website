@@ -105,28 +105,32 @@ export class CakeMode {
     }
   }
 
+  private lightCandles(): void {
+    this.hasCandles = true;
+    this.candlesLit = [true, true, true];
+    this.cakeBounce = 0.75;
+    const { w, h } = this.host.getSize();
+    const cx = w * 0.5;
+    const baseY = h * 0.8;
+    const flameY = baseY - this.tiers * 62 - 52;
+    this.host.sound.playHappyBirthdaySong();
+    this.host.spawnSparkles(cx, flameY, 22, ['#fde047', '#fb923c', '#f472b6', '#ffffff'], 160);
+    this.host.showBanner('🕯️ 蜡烛点亮啦！祝你生日快乐～🎵 快吹灭许愿吧！');
+    this.host.rerenderControls();
+  }
+
   private blowCandles(): void {
-    if (!this.hasCandles) {
-      this.hasCandles = true;
-      this.candlesLit = [true, true, true];
-      this.host.sound.playMagicSparkle();
-      this.host.showBanner('🕯️ 蜡烛点亮啦！快点蜡烛或点“吹蜡烛”许愿吧！');
-      this.host.rerenderControls();
-      return;
-    }
-    if (this.candlesLit.every((v) => !v)) {
-      this.candlesLit = [true, true, true];
-      this.host.sound.playMagicSparkle();
-      this.host.showBanner('🕯️ 蜡烛又点亮啦！');
-      this.host.rerenderControls();
+    if (!this.hasCandles || this.candlesLit.every((v) => !v)) {
+      this.lightCandles();
       return;
     }
 
+    this.host.sound.stopBirthdaySong();
     this.candlesLit = [false, false, false];
     this.cakeBounce = 1;
     const { w, h } = this.host.getSize();
     this.host.addStars(5);
-    this.host.sound.playBirthdayChime();
+    this.host.sound.playMagicSparkle();
     this.host.showBanner('🎉 生日快乐！小公主快许个美美的愿望吧！✨');
     this.host.sound.praise('生日快乐！小公主快许个愿吧！', true);
     for (let i = 0; i < 4; i++) {
@@ -389,12 +393,7 @@ export class CakeMode {
       toggleCandles.textContent = this.hasCandles ? '🕯️ 重新点燃蜡烛' : '🕯️ 插上生日蜡烛';
       toggleCandles.addEventListener('click', () => {
         this.host.sound.unlock();
-        this.hasCandles = true;
-        this.candlesLit = [true, true, true];
-        this.cakeBounce = 0.7;
-        this.host.sound.playMagicSparkle();
-        this.host.showBanner('🕯️ 生日蜡烛点亮啦！快吹灭许愿吧！');
-        this.host.rerenderControls();
+        this.lightCandles();
       });
       rowOpts.appendChild(toggleCandles);
 

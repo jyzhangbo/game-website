@@ -7,6 +7,7 @@ export class MagicSound {
   private muted = false;
   private voiceEnabled = true;
   private lastSpokenAt = 0;
+  private birthdayTimers: number[] = [];
 
   // C major pentatonic notes for bubble pops (always sounds magical & harmonious!)
   private readonly pentatonic = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
@@ -38,8 +39,11 @@ export class MagicSound {
 
   public toggleMute(): boolean {
     this.muted = !this.muted;
-    if (this.muted && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+    if (this.muted) {
+      this.stopBirthdaySong();
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
     }
     return this.muted;
   }
@@ -193,6 +197,86 @@ export class MagicSound {
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.08);
+  }
+
+  /** Stop any currently playing Happy Birthday music-box song */
+  public stopBirthdaySong(): void {
+    for (const id of this.birthdayTimers) {
+      window.clearTimeout(id);
+    }
+    this.birthdayTimers = [];
+  }
+
+  /** Full 4-phrase (25-note) C-major Happy Birthday music-box song with gentle harmony */
+  public playHappyBirthdaySong(): void {
+    this.stopBirthdaySong();
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const G3 = 196.0;
+    const F3 = 174.61;
+    const C4 = 261.63;
+    const G4 = 392.0;
+    const A4 = 440.0;
+    const B4 = 493.88;
+    const C5 = 523.25;
+    const D5 = 587.33;
+    const E5 = 659.25;
+    const F5 = 698.46;
+    const G5 = 783.99;
+
+    const beat = 460; // ms per beat (~130 BPM gentle waltz feel)
+    const sequence: { f: number; d: number; bass?: number }[] = [
+      // 祝 你 生 日 快 乐
+      { f: G4, d: 0.72 },
+      { f: G4, d: 0.28 },
+      { f: A4, d: 1.0, bass: C4 },
+      { f: G4, d: 1.0 },
+      { f: C5, d: 1.0 },
+      { f: B4, d: 2.0, bass: G3 },
+      // 祝 你 生 日 快 乐
+      { f: G4, d: 0.72 },
+      { f: G4, d: 0.28 },
+      { f: A4, d: 1.0, bass: G3 },
+      { f: G4, d: 1.0 },
+      { f: D5, d: 1.0 },
+      { f: C5, d: 2.0, bass: C4 },
+      // 祝 你 生 日 快 乐 (高潮)
+      { f: G4, d: 0.72 },
+      { f: G4, d: 0.28 },
+      { f: G5, d: 1.0, bass: C4 },
+      { f: E5, d: 1.0 },
+      { f: C5, d: 1.0, bass: F3 },
+      { f: B4, d: 1.0 },
+      { f: A4, d: 1.5, bass: F3 },
+      // 祝 你 生 日 快 乐 (收尾)
+      { f: F5, d: 0.72 },
+      { f: F5, d: 0.28 },
+      { f: E5, d: 1.0, bass: C4 },
+      { f: C5, d: 1.0 },
+      { f: D5, d: 1.0, bass: G3 },
+      { f: C5, d: 2.5, bass: C4 },
+    ];
+
+    let elapsed = 0;
+    for (const step of sequence) {
+      const delay = Math.round(elapsed);
+      const durSec = Math.max(0.22, (step.d * beat) / 1000 * 1.15);
+      const timerId = window.setTimeout(() => {
+        if (this.muted) return;
+        this.playNote(step.f, durSec, 0.14);
+        if (step.bass) {
+          this.playNote(step.bass, Math.max(0.65, durSec * 1.3), 0.055);
+        }
+      }, delay);
+      this.birthdayTimers.push(timerId);
+      elapsed += step.d * beat;
+    }
+
+    const cleanupId = window.setTimeout(() => {
+      this.birthdayTimers = [];
+    }, Math.round(elapsed) + 100);
+    this.birthdayTimers.push(cleanupId);
   }
 
   /** Celebratory short Happy Birthday music-box chime */

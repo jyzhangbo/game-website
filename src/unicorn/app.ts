@@ -1533,6 +1533,9 @@ function setMode(mode: Mode): void {
   if (mode !== 'paint' && isPaintFullscreen) {
     setPaintFullscreen(false);
   }
+  if (mode !== 'cake') {
+    SOUND.stopBirthdaySong();
+  }
   currentMode = mode;
   paintCanvas.classList.toggle('hidden', mode !== 'paint');
   navButtons.forEach((btn) => {
